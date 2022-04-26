@@ -38,7 +38,7 @@ function init(core_providers)
 - Version Added: 0.1
 - core_providers
     - Type: [Array](https://www.lua.org/pil/11.1.html)
-    - Details: Core providers is an optional array that can be provided on API initialization. If not provided, this will default to [`netman.providers`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/init.lua)
+    - Details: `core_providers` is an optional array that can be provided on API initialization. If not provided, this will default to [`netman.providers`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/init.lua)
 - Returns: nil
 - Throws
     - Errors thrown by `load_provider` will be thrown from this as well
@@ -52,7 +52,7 @@ function dump_info(output_path)
 - Version Added: 0.1
 - output_path
     - Type: [String](http://www.lua.org/pil/2.4.html)
-    - Details: Output_path is optional and defaults to `$HOME/*random string*` where `*random string*` is a randomly generated 10 character string
+    - Details: `output_path` is optional and defaults to `$HOME/*random string*` where `*random string*` is a randomly generated 10 character string
 - Returns: nil
 - Throws: nil
 - Notes
