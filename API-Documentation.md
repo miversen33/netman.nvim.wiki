@@ -1,7 +1,7 @@
 The "API" of Netman consists of 3 parts. Those parts are
 - [API](#api) (Redundant I know but :man_shrugging:)
-- [Provider](#provider)
-- [Shim](#shim)
+- [Providers](#providers)
+- [Shims](#shims)
 
 Each of these 3 pieces have their own specification which is laid out below. For more details on how these parts interact, as well as how Netman as whole works, please checkout the [Dev Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 
@@ -121,10 +121,10 @@ function_name(param1, param2, paramX)
     - [`read`](#readbufferindex-path) is accesible via the `:Nmread` command which is made available by `netman.init`. It is also automatically called on [`FileReadCmd`](https://neovim.io/doc/user/autocmd.html#FileReadCmd) and [`BufReadCmd`](https://neovim.io/doc/user/autocmd.html#BufRead) `vim` events. The end user should _not_ have to directly interface with `netman.api.read`, instead prefering to let `vim` handle that via the above listed events.
     - Read operates on a generate-and-reserve model where it generates buffer details (via calls to the associated [`provider`](#provider)) and then depending on results from the provider it will either claim the buffer details immediately or wait for the [`provider`](#provider) to inform it that it is safe to do so. This is especially useful when opening multiple files via different providers as [`api`](#api) will not conflict with itself trying to organize buffers to buffer objects while juggling the various (potentially asychronous) providers
     - [`read`](#readbufferindex-path) expects a return of 1 of 3 well defined types from the [`provider`](#provider)s [`read`](#readbufferindex-path) function, which are detailed more below. These types are
-        - [READ_TYPE.FILE](#read_type_file)
-            - If [`read`](#readbufferindex-path) is returned a [`READ_TYPE.FILE`](#read_type_file), it will assume that the information being read into the `vim` buffer is a local file. [`api`](#api) will document this and remember to clean up this local file after [`unload`](#unloadbufferindex) is called
+        - [READ_TYPE.FILE](#read-type-file)
+            - If [`read`](#readbufferindex-path) is returned a [`READ_TYPE.FILE`](#read-type-file), it will assume that the information being read into the `vim` buffer is a local file. [`api`](#api) will document this and remember to clean up this local file after [`unload`](#unloadbufferindex) is called
         - [READ_TYPE.STREAM](#read_type_stream)
-        - [READ_TYPE.EXPLORE](#read_type_explore)
+        - [READ_TYPE.EXPLORE](#read-type-explore)
 ## delete(delete_path)
 - Version Added: 0.1
 - delete_path
@@ -143,7 +143,7 @@ function_name(param1, param2, paramX)
     - Type: [Integer](https://www.lua.org/pil/2.3.html)
     - Details: The buffer index associated with the write path
 - write_path
-    - Type: [Integer](https://www.lua.org/pil/2.3.html)
+    - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: The string [`URI`](#uri) to create
 - Returns: nil
 - Throws
@@ -155,7 +155,51 @@ function_name(param1, param2, paramX)
 - Notes
     - It's a version tag, what notes do you need?
 
+# Providers
+
+## read(uri, cache)
+- Version Added: 0.1
+- [`uri`](#uri)
+    - Type: [String](http://www.lua.org/pil/2.4.html)
+    - Details: The string [`URI`](#uri) to read
+- cache
+    - Type: [Table](https://www.lua.org/pil/2.5.html)
+    - Details: The `table` object that is stored and managed by the [`api`](#api). The `api` gets this object from the [`provider`](#provider)'s [`init`](). For more details on how the cache works, consult the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+- Returns
+    - [`read`](#readuri-cache) must return one of the 4 following items
+        - A table containing the following `key`, `value` pairs, and [`READ_TYPE.FILE`](#read-type-file)
+            - local_path: String to file path to load
+            - origin_path: String for the original URI of the file
+            - unique_name: (Optional) String to indicate what the "unique" name of this file is
+        - An array containing strings to be displayed in the buffer, and [`READ_TYPE.STREAM`](#read-type-stream)
+            - It is assumed that each entry in the array is 1 "line" to be displayed in the buffer. Conform to this assumption in order to use [`READ_TYPE.STREAM`](#read-type-stream)
+        - A table containing the following `key`, `value` pairs, and [`READ_TYPE.EXPLORE`](#read-type-explore)
+            - parent: Integer pointing to the location in `details` that is the parent object
+            - details: An array of table objects where each table contains the following `key`, `value` pairs
+                - `FIELD_TYPE`: String
+                - `NAME`: String
+                - `URI`: String
+        - nil
+        - For more information on how the [`read`](#readuri-cache) process works, please consult the [`Developer Guide`](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+- Throws
+    - It is acceptable to throw any errors that are encountered in the process of opening the requested URI
+- Notes
+    - [`read`](#readuri-cache) is a `sychronous` operation, meaning [`api`](#api) will block and wait for _some_ result on read. This can be partially circumvented by returning `nil` and then calling `netman.api.read` at a later point with the same [`URI`](#uri) details as provided earlier. This is useful if the provider has to do some backend work before it can "read" the URI properly (IE, needs to get a password from the user, must register an endpoint, must create a container, etc). More details on the `read` process can be found in the [`Developer Guide`](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+    - [`read`](#readuri-cache) **cannot** (currently) interface with the user immediately on vim open (this appears to be due to an issue in how the UI is loaded in vim). To circumvent this, there have been 2 functions added to `netman.utils`. These functions (`get_input`, `get_select`) will queue up `vim.ui.input` and `vim.ui.select` requests until `vim` has fired the `BufWinEnter` `autocommand`, at which point the queue is cleared out (and resolved) and subsequent entries simply override flow into the `vim.ui.input` and `vim.ui.select` functions. 
+    **NOTE** This is subject to change as the current approach isn't the most ideal way of handling this
+
+## write(buffer_index, uri, cache)
+
+## delete(uri, cache)
+
+## name
+
+## protocol_patterns
+
+## version
+
 ---
+
 # Glossary
 ## File Manager: 
 A program that is used to visualize a directory tree
