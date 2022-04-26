@@ -158,12 +158,12 @@ function_name(param1, param2, paramX)
 ---
 # Glossary
 ## File Manager: 
-    A program that is used to visualize a directory tree
-## Protocol: 
-    Term used to indicate method of network communication to use. EG: `ssh`, `rsync`, `ftp`, etc
+A program that is used to visualize a directory tree
+## Protocol:
+Term used to indicate method of network communication to use. EG: `ssh`, `rsync`, `ftp`, etc
 ## Provider: 
-    Program that integrates with `Netman` to provide a bridge between a program that supports a [protocol](#protocol) and `vim`
+Program that integrates with `Netman` to provide a bridge between a program that supports a [protocol](#protocol) and `vim`
 ## URI: 
-    A string representation of a path to a stream/file. EG: `sftp://host/file` or `ftp://ip_address/file`
+A string representation of a path to a stream/file. EG: `sftp://host/file` or `ftp://ip_address/file`
 ## Shim: 
-    A program that acts as a "wedge" or "shim" between 2 programs. Usually used to modify the input/output between the 2 programs
+A program that acts as a "wedge" or "shim" between 2 programs. Usually used to modify the input/output between the 2 programs
