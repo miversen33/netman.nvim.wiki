@@ -3,6 +3,25 @@ The "API" of Netman consists of 3 parts. Those parts are
 - [Providers](#providers)
 - [Shims](#shimswip)
 
+The [`api`](#api) is the main abstraction point within `Netman`. This component is what sits between the end user and the other components ([providers](#providers) and [shims](#shimswip)). This abstraction layer allows users to not have to worry about how to interact with the underlying [`providers`](#providers), it allows [`providers`](#providers) to not have to worry about how users will interact with the data, it allows [`shims`](#shimswip) to not have to worry about how to interface with [`providers`](#providers), etc. Everything comes and goes through the [`api`](#api).
+
+Notable functions within the [`api`](#api) are
+- [`load_provider`](#loadproviderproviderpath)
+- [`read`](#readbufferindex-path)
+
+The [`Provider`](#providers) is the bridge between the [`api`](#api) and external data sources. Examples of providers are
+- [`netman.providers.ssh`](#https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/ssh.lua)
+
+Notable functions within a [`provider`](#providers) are
+- [`read`](#readuri-cache)
+- [`write`](#writebufferindex-uri-cache)
+
+The [`Shim`](#shimswip) are the bridge between the [`api`](#api) and external file browsers. This concept is currently being explored and will likely change and grow as its experimented with.
+
+Notable functions within a [`shim`](#shimswip) are
+- [`explore`](#exploredetails)
+
+
 Each of these 3 pieces have their own specification which is laid out below. For more details on how these parts interact, as well as how Netman as whole works, please checkout the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 
 ## What to expect from this documentation
@@ -33,6 +52,7 @@ function_name(param1, param2, paramX)
 
 # [API](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/api.lua)
 ## init(core_providers)
+
 - Version Added: 0.1
 - core_providers
     - Type: [Array](https://www.lua.org/pil/11.1.html)
@@ -267,6 +287,6 @@ Term used to indicate method of network communication to use. EG: `ssh`, `rsync`
 ## Provider: 
 Program that integrates with `Netman` to provide a bridge between a program that supports a [protocol](#protocol) and `vim`
 ## URI: 
-A string representation of a path to a stream/file. EG: `sftp://host/file` or `ftp://ip_address/file`
+A string representation of a path to a stream/file. EG: `sftp://host/file` or `ftp://ip_address/file`. A more technical definition can be found [on wikipedia](https://en.wikipedia.org/wiki/Uniform_Resource_Identifier)
 ## Shim: 
 A program that acts as a "wedge" or "shim" between 2 programs. Usually used to modify the input/output between the 2 programs
