@@ -3,6 +3,7 @@ The "API" of Netman consists of 3 parts. Those parts are
 ## [Providers](#providers)
 ## [Shims](#shimswip)
 
+## TLDR
 The [`api`](#api) is the main abstraction point within `Netman`. This component is what sits between the end user and the other components ([providers](#providers) and [shims](#shimswip)). This abstraction layer allows users to not have to worry about how to interact with the underlying [`providers`](#providers), it allows [`providers`](#providers) to not have to worry about how users will interact with the data, it allows [`shims`](#shimswip) to not have to worry about how to interface with [`providers`](#providers), etc. Everything comes and goes through the [`api`](#api).
 
 Notable functions within the [`api`](#api) are
