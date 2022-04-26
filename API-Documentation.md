@@ -41,7 +41,7 @@ function_name(param1, param2, paramX)
 - Throws
     - Errors thrown by [`load_provider`](#loadproviderproviderpath) will be thrown from this as well
 - Notes
-    - [`init`](#initcoreproviders) is called **automatically** on import of [`netman.api`](#api) and has a lock in place to prevent side effects of multiple imports of [`api`]](#api). 
+    - [`init`](#initcoreproviders) is called **automatically** on import of [`netman.api`](#api) and has a lock in place to prevent side effects of multiple imports of [`api`](#api). 
     - **This function _does not_ need to be called when importing `netman.api`**
 ## dump_info(output_path)
 - Version Added: 0.1
