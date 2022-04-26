@@ -139,14 +139,14 @@ version
 ```
 
 ---
-### Glossary
-#### File Manager: 
+## Glossary
+### File Manager: 
     A program that is used to visualize a directory tree
-#### Protocol: 
+### Protocol: 
     Term used to indicate method of network communication to use. EG: `ssh`, `rsync`, `ftp`, etc
-#### Provider: 
+### Provider: 
     Program that integrates with `Netman` to provide a bridge between a program that supports a [protocol](#protocol) and `vim`
-#### URI: 
+### URI: 
     A string representation of a path to a stream/file. EG: `sftp://host/file` or `ftp://ip_address/file`
-#### Shim: 
+### Shim: 
     A program that acts as a "wedge" or "shim" between 2 programs. Usually used to modify the input/output between the 2 programs
