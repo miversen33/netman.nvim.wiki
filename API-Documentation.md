@@ -125,18 +125,35 @@ function_name(param1, param2, paramX)
             - If [`read`](#readbufferindex-path) is returned a [`READ_TYPE.FILE`](#read_type_file), it will assume that the information being read into the `vim` buffer is a local file. [`api`]](#api) will document this and remember to clean up this local file after [`unload`](#unloadbufferindex) is called
         - [READ_TYPE.STREAM](#read_type_stream)
         - [READ_TYPE.EXPLORE](#read_type_explore)
-    
-```lua
-function delete(delete_path)
-```
-
-```lua
-function write(buffer_index, write_path)
-```
-
-```lua
-version
-```
+## delete(delete_path)
+- Version Added: 0.1
+- delete_path
+    - Type: [String](http://www.lua.org/pil/2.4.html)
+    - Details: The string [`URI`](#uri) to delete.
+- Returns: nil
+- Throws
+    - "Unable to delete: " error
+        - Thrown if a viable provider was unable to be found for `delete_path`
+    - Any errors that the [`provider`](#provider) throws during the [`delete`](#deletedeletepath) process
+- Notes
+    - [`delete`](#deletedeletepath) does **_not_** require the URI to be a loaded buffer, _however_ it does require a provider be loaded (via [`load_provider`](#loadproviderproviderpath)) that can handle the protocol of the [`URI`](#uri) that is being requested to delete
+## write(buffer_index, write_path)
+- Version Added: 0.1
+- buffer_index
+    - Type: [Integer](https://www.lua.org/pil/2.3.html)
+    - Details: The buffer index associated with the write path
+- write_path
+    - Type: [Integer](https://www.lua.org/pil/2.3.html)
+    - Details: The string [`URI`](#uri) to create
+- Returns: nil
+- Throws
+    - Any errors that the [`provider`](#provider) throws during the [`write`](#writebufferindex-writepath) process
+- Notes
+    - [`write`](#writebufferindex-writepath) does an asychronous call to the [`provider`](#provider)'s `write` method and then immediately returns back so the user can continue working. **DO NOT EXPECT THIS TO BLOCK**
+## version
+- Version Added: 0.1
+- Notes
+    - It's a version tag, what notes do you need?
 
 ---
 # Glossary
