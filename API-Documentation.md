@@ -43,7 +43,10 @@ function init(core_providers)
     - Init returns nothing (nil)
 - Throws
     - Errors thrown by `load_provider` will be thrown from this as well
-    
+- Notes
+    - Init is called **automatically** on import of `netman.api` and has a lock in place to prevent side effects of multiple imports of `api`. 
+    - **This function _does not_ need to be called when importing `netman.api`**
+
 ```lua
 function dump_info(output_path)
 ```
