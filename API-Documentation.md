@@ -231,6 +231,30 @@ function_name(param1, param2, paramX)
 - Notes
     - You've come far in the documentation. I am proud of you :)
 
+# Shims(WIP)
+## explore(details)
+- Version Added: 0.9
+- details
+    - Type: [Table](https://www.lua.org/pil/2.5.html)
+    - Details: The explore object will contain the a table with the following `key`, `value` pairs
+        - parent: Integer pointing to the location in `details` that is the parent object
+        - details: An array of table objects where each table contains the following `key`, `value` pairs
+            - `FIELD_TYPE`: String
+            - `NAME`: String
+            - `URI`: String
+- Returns: nil
+- Throws: nil
+- Notes
+    - [`explore`](#exploredetails) is the method that [`api`](#api) will call when it is reaching out to the explorer to feed it with contents to display. 
+    - [`explore`](#exploredetails) should reach out to its associated [`File Manager`](#file-manager) and feed it the provided details in `details`.`details` in a way the [`File Manager`](#file-manager) understands
+## protocol_patterns
+- Version Added: 0.9
+- Notes
+    - [`protocol_patterns`](#protocolpatterns) should be simply `netman.options.protocol.EXPLORE`. Anything else will cause the [`shim`](#exploredetails) to not be recognized as a valid [`explore_shim`](#shim)
+## version
+- Version Added: 0.9
+- Notes
+    - I'm tired, I am running out of quirky things to say here
 ---
 
 # Glossary
