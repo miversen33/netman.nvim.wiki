@@ -101,7 +101,7 @@ function_name(param1, param2, paramX)
 - Version Added: 0.1
 - buffer_index
     - Type: [Integer](https://www.lua.org/pil/2.3.html)
-    - Details: Index of the buffer to associate the uri with, stored within [`api`]](#api) and used as the key to access state objects associated with the buffer. If nil (but provided), [`api`]](#api) delays association until the `URI` is claimed later. For more details on this process, please consult the [developer guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+    - Details: Index of the buffer to associate the uri with, stored within [`api`](#api) and used as the key to access state objects associated with the buffer. If nil (but provided), [`api`](#api) delays association until the `URI` is claimed later. For more details on this process, please consult the [developer guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 - path
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: The [`URI`](#uri) to open. This is passed directly to the associated provider for this [`URI`](#uri)
