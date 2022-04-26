@@ -3,7 +3,7 @@ The "API" of Netman consists of 3 parts. Those parts are
 - [Providers](#providers)
 - [Shims](#shimswip)
 
-Each of these 3 pieces have their own specification which is laid out below. For more details on how these parts interact, as well as how Netman as whole works, please checkout the [Dev Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+Each of these 3 pieces have their own specification which is laid out below. For more details on how these parts interact, as well as how Netman as whole works, please checkout the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 
 ## What to expect from this documentation
 Each of the above parts will have their "public facing" items documented here. "Private" functions/variables will _not_ be documented in this documentation as they are _not_ meant to be used.
