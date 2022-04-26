@@ -39,8 +39,7 @@ function init(core_providers)
 - core_providers
     - Type: [Array](https://www.lua.org/pil/11.1.html)
     - Details: Core providers is an optional array that can be provided on API initialization. If not provided, this will default to [`netman.providers`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/init.lua)
-- Returns
-    - Init returns nothing (nil)
+- Returns: nil
 - Throws
     - Errors thrown by `load_provider` will be thrown from this as well
 - Notes
@@ -50,6 +49,16 @@ function init(core_providers)
 ```lua
 function dump_info(output_path)
 ```
+- Version: 0.1
+- output_path
+    - Type: [String](http://www.lua.org/pil/2.4.html)
+    - Details: Output_path is optional and defaults to `$HOME/*random string*` where `*random string*` is a randomly generated 10 character string
+- Returns: nil
+- Throws: nil
+- Notes
+    - `dump_info` can be called via the `:Nmlogs` vim command and will do the following 2 things
+        - Dump session related logs into the file created at `output_path` (Note: if a file exists in `output_path`, it will be **overwritten** with the dump)
+        - Open this file in a new `NetmanLogs` filetype buffer for viewing
 
 ```lua
 function unload(buffer_index)
