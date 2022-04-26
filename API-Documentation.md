@@ -1,7 +1,7 @@
 The "API" of Netman consists of 3 parts. Those parts are
 - [API](#api) (Redundant I know but :man_shrugging:)
 - [Providers](#providers)
-- [Shims](#shims)
+- [Shims](#shimswip)
 
 Each of these 3 pieces have their own specification which is laid out below. For more details on how these parts interact, as well as how Netman as whole works, please checkout the [Dev Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 
