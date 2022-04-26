@@ -49,7 +49,7 @@ function init(core_providers)
 ```lua
 function dump_info(output_path)
 ```
-- Version: 0.1
+- Version Added: 0.1
 - output_path
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: Output_path is optional and defaults to `$HOME/*random string*` where `*random string*` is a randomly generated 10 character string
