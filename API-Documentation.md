@@ -32,9 +32,7 @@ function_name(param1, param2, paramX)
 - Notes (Optional)
 
 # API
-```lua
-function init(core_providers)
-```
+## init(core_providers)
 - Version Added: 0.1
 - core_providers
     - Type: [Array](https://www.lua.org/pil/11.1.html)
@@ -45,10 +43,7 @@ function init(core_providers)
 - Notes
     - Init is called **automatically** on import of `netman.api` and has a lock in place to prevent side effects of multiple imports of `api`. 
     - **This function _does not_ need to be called when importing `netman.api`**
-
-```lua
-function dump_info(output_path)
-```
+## dump_info(output_path)
 - Version Added: 0.1
 - output_path
     - Type: [String](http://www.lua.org/pil/2.4.html)
@@ -59,10 +54,7 @@ function dump_info(output_path)
     - `dump_info` can be called via the `:Nmlogs` vim command and will do the following 2 things
         - Dump session related logs into the file created at `output_path` (Note: if a file exists in `output_path`, it will be **overwritten** with the dump)
         - Open this file in a new `NetmanLogs` filetype buffer for viewing
-
-```lua
-function unload(buffer_index)
-```
+## unload(buffer_index)
 - Version Added: 0.1
 - buffer_index
     - Type: [Integer](https://www.lua.org/pil/2.3.html)
@@ -73,10 +65,7 @@ function unload(buffer_index)
     - This will be called automatically when a `Netman` managed buffer is closed by vim (due to the an autocommand that is registered to [`BufUnload`](https://neovim.io/doc/user/autocmd.html#BufUnload) for the specific protocol that the buffer was opened with)
     - Unload will cleanup the local file used for a remote file pull if the provider performed a remote file pull
     - Unload will call `close_connection` on the associated provider if the provider implemented `close_connection`
-    
-```lua
-function load_provider(provider_path)
-```
+## load_provider(provider_path)
 - Version Added: 0.1
 - provider_path
     - Type: [String](http://www.lua.org/pil/2.4.html)
@@ -94,14 +83,21 @@ function load_provider(provider_path)
         - Ensures that _core providers_ do not override 3rd party providers. This means that `Netman` will _never_ attempt to override an existing provider for a protocol that netman supports.
             - **NOTE: Netman does _not_ prevent overriding of 3rd party providers by other 3rd party providers. Netman operates providers on "most recent provider" basis. This means that the most recent provider to register as the provider for a protocol will be used**
         - Register `autocommands` that link the providers `protocols` to `Netman` to be handled by the [`API`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/api.lua)
-
-```lua
-function load_explorer(explorer_path, force)
-```
-
-```lua
-function read(buffer_index, path)
-```
+## load_explorer(explorer_path, force)
+- Version Added: 0.9
+- explorer_path
+    - Type: [String](http://www.lua.org/pil/2.4.html)
+    - Details: `explorer_path` should be the string path to import a explorer shim. For example [`netman.provider.explore_shim`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/explore_shim.lua)
+- force
+    - Type: [Boolean](https://www.lua.org/pil/2.2.html)
+    - Details: `force` is used to indicate if we should _force_ use of this explorer path
+- Returns: nil
+- Throws: 
+    - "Failed to initialize explorer" error
+        - This is thrown when the explorer is missing a required attribute. For more details on required explorer attributes, please consult the [developer guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+- Notes
+    - `load_explorer` is a sub function that is called by `load_provider`. It is advised that you call `load_provider` when loading _any provider_ in `Netman`, including an `explorer_shim`.
+## read(buffer_index, path)
 
 ```lua
 function delete(delete_path)
