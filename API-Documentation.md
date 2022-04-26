@@ -77,6 +77,23 @@ function unload(buffer_index)
 ```lua
 function load_provider(provider_path)
 ```
+- Version Added: 0.1
+- provider_path
+    - Type: [String](http://www.lua.org/pil/2.4.html)
+    - Details: `provider_path` should be the string path to import a provider. For example [`netman.provider.ssh`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/ssh.lua)
+- Returns: nil
+- Throws
+    - "Failed to initialize provider: " error
+        - This is thrown when an attempt to import the provider fails or the provider has no contents (IE, its an empty file)
+        - This is _also_ thrown (with different sub details) if the provider is missing one of the required attributes. For more details on  required attributes for a provider, [please consult the Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+- Notes
+    - `load_provider` is the expected function to call when you are registering a new provider to handle a protocol, or registering an explorer to handle tree browsing. The function does a handful of things, which are laid out below
+        - Attempts to import the provider. If there is a failure in the initial import, the above error(s) are thrown
+        - Validates the provider has the required attributes as laid out in the [developer guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+        - Calls the provider's `init` function if it has one
+        - Ensures that _core providers_ do not override 3rd party providers. This means that `Netman` will _never_ attempt to override an existing provider for a protocol that netman supports.
+            - **NOTE: Netman does _not_ prevent overriding of 3rd party providers by other 3rd party providers. Netman operates providers on "most recent provider" basis. This means that the most recent provider to register as the provider for a protocol will be used**
+        - Register `autocommands` that link the providers `protocols` to `Netman` to be handled by the [`API`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/api.lua)
 
 ```lua
 function load_explorer(explorer_path, force)
