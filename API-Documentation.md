@@ -137,6 +137,7 @@ function_name(param1, param2, paramX)
     - Any errors that the [`provider`](#provider) throws during the [`delete`](#deletedeletepath) process
 - Notes
     - [`delete`](#deletedeletepath) does **_not_** require the URI to be a loaded buffer, _however_ it does require a provider be loaded (via [`load_provider`](#loadproviderproviderpath)) that can handle the protocol of the [`URI`](#uri) that is being requested to delete
+    - [`delete`](#deletedeletepath) is available to be called via the `:Nmdelete` vim command
 ## write(buffer_index, write_path)
 - Version Added: 0.1
 - buffer_index
@@ -150,6 +151,7 @@ function_name(param1, param2, paramX)
     - Any errors that the [`provider`](#provider) throws during the [`write`](#writebufferindex-writepath) process
 - Notes
     - [`write`](#writebufferindex-writepath) does an asychronous call to the [`provider`](#provider)'s `write` method and then immediately returns back so the user can continue working. **DO NOT EXPECT THIS TO BLOCK**
+    - [`write`](#writebufferindex-writepath) is available to be called via the `:Nmwrite` vim command
 ## version
 - Version Added: 0.1
 - Notes
