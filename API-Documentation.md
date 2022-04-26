@@ -31,7 +31,7 @@ function_name(param1, param2, paramX)
     - Details about potential errors that are thrown in this function
 - Notes (Optional)
 
-# API
+# [API](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/api.lua)
 ## init(core_providers)
 - Version Added: 0.1
 - core_providers
@@ -39,9 +39,9 @@ function_name(param1, param2, paramX)
     - Details: `core_providers` is an optional array that can be provided on API initialization. If not provided, this will default to [`netman.providers`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/init.lua)
 - Returns: nil
 - Throws
-    - Errors thrown by `load_provider` will be thrown from this as well
+    - Errors thrown by [`load_provider`](#loadproviderproviderpath) will be thrown from this as well
 - Notes
-    - Init is called **automatically** on import of `netman.api` and has a lock in place to prevent side effects of multiple imports of `api`. 
+    - [`init`](#initcoreproviders) is called **automatically** on import of [`netman.api`](#api) and has a lock in place to prevent side effects of multiple imports of [`api`]](#api). 
     - **This function _does not_ need to be called when importing `netman.api`**
 ## dump_info(output_path)
 - Version Added: 0.1
@@ -51,18 +51,18 @@ function_name(param1, param2, paramX)
 - Returns: nil
 - Throws: nil
 - Notes
-    - `dump_info` can be called via the `:Nmlogs` vim command and will do the following 2 things
+    - [`dump_info`](#dumpinfooutputpath) can be called via the `:Nmlogs` vim command and will do the following 2 things
         - Dump session related logs into the file created at `output_path` (Note: if a file exists in `output_path`, it will be **overwritten** with the dump)
         - Open this file in a new `NetmanLogs` filetype buffer for viewing
 ## unload(buffer_index)
 - Version Added: 0.1
 - buffer_index
     - Type: [Integer](https://www.lua.org/pil/2.3.html)
-    - Details: `buffer_index` is the index of the buffer to be unloaded from `netman.api`'s current state.
+    - Details: `buffer_index` is the index of the buffer to be unloaded from the [`api`](#api)'s current state.
 - Returns: nil
 - Throws: nil
 - Notes
-    - This will be called automatically when a `Netman` managed buffer is closed by vim (due to the an autocommand that is registered to [`BufUnload`](https://neovim.io/doc/user/autocmd.html#BufUnload) for the specific protocol that the buffer was opened with)
+    - [`unload`](#unloadbufferindex) will be called automatically when a `Netman` managed buffer is closed by vim (due to the an autocommand that is registered to [`BufUnload`](https://neovim.io/doc/user/autocmd.html#BufUnload) for the specific protocol that the buffer was opened with)
     - Unload will cleanup the local file used for a remote file pull if the provider performed a remote file pull
     - Unload will call `close_connection` on the associated provider if the provider implemented `close_connection`
 ## load_provider(provider_path)
@@ -76,13 +76,13 @@ function_name(param1, param2, paramX)
         - This is thrown when an attempt to import the provider fails or the provider has no contents (IE, its an empty file)
         - This is _also_ thrown (with different sub details) if the provider is missing one of the required attributes. For more details on  required attributes for a provider, [please consult the Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 - Notes
-    - `load_provider` is the expected function to call when you are registering a new provider to handle a protocol, or registering an explorer to handle tree browsing. The function does a handful of things, which are laid out below
+    - [`load_provider`](#loadproviderproviderpath) is the expected function to call when you are registering a new provider to handle a protocol, or registering an explorer to handle tree browsing. The function does a handful of things, which are laid out below
         - Attempts to import the provider. If there is a failure in the initial import, the above error(s) are thrown
         - Validates the provider has the required attributes as laid out in the [developer guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
         - Calls the provider's `init` function if it has one
         - Ensures that _core providers_ do not override 3rd party providers. This means that `Netman` will _never_ attempt to override an existing provider for a protocol that netman supports.
             - **NOTE: Netman does _not_ prevent overriding of 3rd party providers by other 3rd party providers. Netman operates providers on "most recent provider" basis. This means that the most recent provider to register as the provider for a protocol will be used**
-        - Register `autocommands` that link the providers `protocols` to `Netman` to be handled by the [`API`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/api.lua)
+        - Register `autocommands` that link the providers [`protocols`](#protocol-term-used-to-indicate-method-of-network-communication-to-use-eg-ssh-rsync-ftp-etc) to `Netman` to be handled by the [`API`](#api)
 ## load_explorer(explorer_path, force)
 - Version Added: 0.9
 - explorer_path
@@ -96,9 +96,36 @@ function_name(param1, param2, paramX)
     - "Failed to initialize explorer" error
         - This is thrown when the explorer is missing a required attribute. For more details on required explorer attributes, please consult the [developer guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 - Notes
-    - `load_explorer` is a sub function that is called by `load_provider`. It is advised that you call `load_provider` when loading _any provider_ in `Netman`, including an `explorer_shim`.
+    - [`load_explorer`](#loadexplorerexplorerpath-force) is a sub function that is called by [`load_provider`](#loadproviderproviderpath). It is advised that you call [`load_provider`](#loadproviderproviderpath) when loading _any provider_ in `Netman`, including an `explorer_shim`.
 ## read(buffer_index, path)
-
+- Version Added: 0.1
+- buffer_index
+    - Type: [Integer](https://www.lua.org/pil/2.3.html)
+    - Details: Index of the buffer to associate the uri with, stored within [`api`]](#api) and used as the key to access state objects associated with the buffer. If nil (but provided), [`api`]](#api) delays association until the `URI` is claimed later. For more details on this process, please consult the [developer guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+- path
+    - Type: [String](http://www.lua.org/pil/2.4.html)
+    - Details: The [`URI`](#uri-a-string-representation-of-a-path-to-a-streamfile-eg-sftphostfile-or-ftpipaddressfile) to open. This is passed directly to the associated provider for this [`URI`](#uri-a-string-representation-of-a-path-to-a-streamfile-eg-sftphostfile-or-ftpipaddressfile)
+- Returns
+    - [`read`](#readbufferindex-path) returns 1 of the following 2 items, depending on what the [`provider`](#provider-program-that-integrates-with-netman-to-provide-a-bridge-between-a-program-that-supports-a-protocolprotocol-and-vim) declares the return type should be on read
+        - nil
+            - This is usually returned if the provider determined that it needs to interface with a [`File Manager`](#file-manager-a-program-that-is-used-to-visualize-a-directory-tree), though it can also be returned if [`read`](#readbufferindex-path) throws an error (see below)
+        - command
+            - This is a command that is generated by [`api`]](#api) to be used by `vim` to display the contents for the user to interface with.
+- Throws
+    - Any errors that the [`provider`](#provider-program-that-integrates-with-netman-to-provide-a-bridge-between-a-program-that-supports-a-protocolprotocol-and-vim) may throw during its `read` operation
+    - "Unable to figure out how to display: " error
+        - An invalid return type was provided to [`read`](#readbufferindex-path) from the [`provider`](#provider-program-that-integrates-with-netman-to-provide-a-bridge-between-a-program-that-supports-a-protocolprotocol-and-vim)'s `read` operation
+    - "No tree explorer loaded" error
+        - The [`provider`](#provider-program-that-integrates-with-netman-to-provide-a-bridge-between-a-program-that-supports-a-protocolprotocol-and-vim) attempted to load an explorer when one wasn't available to load
+- Notes
+    - [`read`](#readbufferindex-path) is accesible via the `:Nmread` command which is made available by `netman.init`. It is also automatically called on [`FileReadCmd`](https://neovim.io/doc/user/autocmd.html#FileReadCmd) and [`BufReadCmd`](https://neovim.io/doc/user/autocmd.html#BufRead) `vim` events. The end user should _not_ have to directly iterface with `netman.api.read`, instead prefering to let `vim` handle that via the above listed events.
+    - Read operates on a generate-and-reserve model where it generates buffer details (via calls to the assocaited [`provider`](#provider-program-that-integrates-with-netman-to-provide-a-bridge-between-a-program-that-supports-a-protocolprotocol-and-vim)) and then depending on results from the provider it will either claim the buffer details immediately or wait for the [`provider`](#provider-program-that-integrates-with-netman-to-provide-a-bridge-between-a-program-that-supports-a-protocolprotocol-and-vim) to inform it that it is safe to do so. This is especially useful when opening multiple files via different providers as [`api`]](#api) will not conflict with itself trying to organize buffers to buffer objects while juggling the various (potentially asychronous) providers
+    - [`read`](#readbufferindex-path) expects a return of 1 of 3 well defined types from the [`provider`](#provider-program-that-integrates-with-netman-to-provide-a-bridge-between-a-program-that-supports-a-protocolprotocol-and-vim)s [`read`](#readbufferindex-path) function, which are detailed more below. These types are
+        - [READ_TYPE.FILE](#read_type_file)
+            - If [`read`](#readbufferindex-path) is returned a [`READ_TYPE.FILE`](#read_type_file), it will assume that the information being read into the `vim` buffer is a local file. [`api`]](#api) will document this and remember to clean up this local file after [`unload`](#unloadbufferindex) is called
+        - [READ_TYPE.STREAM](#read_type_stream)
+        - [READ_TYPE.EXPLORE](#read_type_explore)
+    
 ```lua
 function delete(delete_path)
 ```
@@ -110,3 +137,11 @@ function write(buffer_index, write_path)
 ```lua
 version
 ```
+
+---
+### Glossary
+#### File Manager: A program that is used to visualize a directory tree
+#### Protocol: Term used to indicate method of network communication to use. EG: `ssh`, `rsync`, `ftp`, etc
+#### Provider: Program that integrates with `Netman` to provide a bridge between a program that supports a [protocol](#protocol) and `vim`
+#### URI: A string representation of a path to a stream/file. EG: `sftp://host/file` or `ftp://ip_address/file`
+#### Shim: A program that acts as a "wedge" or "shim" between 2 programs. Usually used to modify the input/output between the 2 programs
