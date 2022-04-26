@@ -51,6 +51,25 @@ function_name(param1, param2, paramX)
 - Notes (Optional)
 
 # [API](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/api.lua)
+The [`api`](#api) is the core of `Netman` and all processing of remote data is done through the [`api`](#api). It is worth noting that the [`api`](#api) itself does not do much processing of the data, relegating that to the relevant [`provider`](#providers) to do. Instead, [`api`](#api) acts as a sort of middle man between the user and the [`provider`](#providers). [`API`](#api) is designed with the following core concepts in mind
+
+- The [`api`](#api) should be strict
+- The [`api`](#api) should be consistent
+- The [`api`](#api) should as few decisions as possible
+- The [`api`](#api) should not manipulate data
+
+With these concepts in mind, the [`api`](#api) is able to ensure a _stable_ contract between the user and [`provider`](#providers) without either having to interface much with the other.
+
+There are 2 key variables that the [`api`](#api) revolves around, and these are
+- `buffer_index`
+- [`uri`](#uri)
+
+The `buffer_index` is the lua [integer](https://www.lua.org/pil/2.3.html) representation of the `vim` buffer id that is currently being interacted with. This is used as a sort of `key` within [`api`](#api) due to the nature of `buffer_index` never changing within `vim`. This fact (that `buffer_index` is unique) makes it a prime mechanic for being the `key` in various objects within [`api`](#api)
+
+The [`uri`](#uri) is the string representation of the remote data that the user wishes to interface with. A [`uri`](#uri) is traditionally represented in the following manner `protocol://host_authentication_information/path` and [`api`](#api) makes this assumption when dealing with [`uri`](#uri)s from the user.
+
+The process of interfacing with the [`api`](#api) is outlined more in the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+
 ## init(core_providers)
 
 - Version Added: 0.1
