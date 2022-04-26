@@ -63,7 +63,17 @@ function dump_info(output_path)
 ```lua
 function unload(buffer_index)
 ```
-
+- Version Added: 0.1
+- buffer_index
+    - Type: [Integer](https://www.lua.org/pil/2.3.html)
+    - Details: `buffer_index` is the index of the buffer to be unloaded from `netman.api`'s current state.
+- Returns: nil
+- Throws: nil
+- Notes
+    - This will be called automatically when a `Netman` managed buffer is closed by vim (due to the an autocommand that is registered to [`BufUnload`](https://neovim.io/doc/user/autocmd.html#BufUnload) for the specific protocol that the buffer was opened with)
+    - Unload will cleanup the local file used for a remote file pull if the provider performed a remote file pull
+    - Unload will call `close_connection` on the associated provider if the provider implemented `close_connection`
+    
 ```lua
 function load_provider(provider_path)
 ```
