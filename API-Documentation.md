@@ -187,16 +187,49 @@ function_name(param1, param2, paramX)
     - [`read`](#readuri-cache) is a `sychronous` operation, meaning [`api`](#api) will block and wait for _some_ result on read. This can be partially circumvented by returning `nil` and then calling `netman.api.read` at a later point with the same [`URI`](#uri) details as provided earlier. This is useful if the provider has to do some backend work before it can "read" the URI properly (IE, needs to get a password from the user, must register an endpoint, must create a container, etc). More details on the `read` process can be found in the [`Developer Guide`](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
     - [`read`](#readuri-cache) **cannot** (currently) interface with the user immediately on vim open (this appears to be due to an issue in how the UI is loaded in vim). To circumvent this, there have been 2 functions added to `netman.utils`. These functions (`get_input`, `get_select`) will queue up `vim.ui.input` and `vim.ui.select` requests until `vim` has fired the `BufWinEnter` `autocommand`, at which point the queue is cleared out (and resolved) and subsequent entries simply override flow into the `vim.ui.input` and `vim.ui.select` functions. 
     **NOTE** This is subject to change as the current approach isn't the most ideal way of handling this
-
 ## write(buffer_index, uri, cache)
-
+- Version Added: 0.1
+- buffer_index
+    - Type: [Integer](https://www.lua.org/pil/2.3.html)
+    - Details: The buffer index associated with the write path
+- uri
+    - Type: [String](http://www.lua.org/pil/2.4.html)
+    - Details: The string [`URI`](#uri) to create
+- cache
+    - Type: [Table](https://www.lua.org/pil/2.5.html)
+    - Details: The `table` object that is stored and managed by the [`api`](#api). The `api` gets this object from the [`provider`](#provider)'s [`init`](). For more details on how the cache works, consult the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+- Returns: nil
+- Throws
+    - It is acceptable to throw any errors that are encountered in the process of writing the requested [`URI`](#uri)
+- Notes
+    - [`api`](#api) does not currently provide any tools for dealing with oddities in the write process (permission error, network failure, etc), and those errors and validations are left up to the provider to handle.
+    - **NOTE: [`api`](#api) calls the [`write`](#writebufferindex-uri-cache) function asychronously and thus the provider cannot expect the [`api`](#api) to block on it. The provider should get whatever details it will need for the write immediately before doing any long running tasks as those resources may change over time**
 ## delete(uri, cache)
-
+- Version Added: 0.1
+- uri
+    - Type: [String](http://www.lua.org/pil/2.4.html)
+    - Details: The string [`URI`](#uri) to create
+- cache
+    - Type: [Table](https://www.lua.org/pil/2.5.html)
+    - Details: The `table` object that is stored and managed by the [`api`](#api). The `api` gets this object from the [`provider`](#provider)'s [`init`](). For more details on how the cache works, consult the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+- Returns: nil
+- Throws
+    - It is acceptable to throw any errors that are encountered in the process of delete the requested [`URI`](#uri)
+- Notes
+    - [`api`](#api) does not currently provide any tools for dealing with oddities in the delete process (user verification, permission error, network failure, etc), and those errors and validations are left up to the provider to handle.
+    - **NOTE: [`api`](#api) calls the [`delete`](#deleteuri-cache) function asychronously and thus the provider cannot expect the [`api`](#api) to block on it. The provider should get whatever details it will need for the dealete immediately before doing any long running tasks as those resources may change over time**
 ## name
-
+- Version Added: 0.1
+- Notes: The string name of the provider
 ## protocol_patterns
-
+- Version Added: 0.1
+- Notes
+    - [`protocol_patterns`](#protocolpatterns) should be an array of the various protocols (**not blobs**) that the provider supports. 
+    - **NOTE: [`protocol_patterns`](#protocolpatterns) is sanitized on read in by [`api`](#api)
 ## version
+- Version Added: 0.1
+- Notes
+    - You've come far in the documentation. I am proud of you :)
 
 ---
 
