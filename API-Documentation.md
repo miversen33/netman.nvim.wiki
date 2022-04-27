@@ -213,7 +213,7 @@ There are several required attributes a provider must implement, those being
 
 There are additional optional attributes that if implemented, will be called during the lifecycle of the provider and buffers associated with it. Those being
 - [`init`](#initconfigurationoptions)
-- close_connection
+- [`close_connection`](#closeconnectionbufferindex-uri-cache)
 
 There are 2 key variables that are provided with most calls to a [`provider`](#providers) by the [`api`](#api). Those are
 - [`uri`](#uri)
