@@ -68,7 +68,117 @@ A provider should return consistent data (as declared in the [api documentation]
 
 ## How to create a provider!
 
+So you want to create a provider for `protocol X`? You've come to the right place! We are going to be creating a provider for [`docker`](https://www.docker.com/), follow along!
+
 ### Initial Considerations
+
+Before we can begin creating our shiny new provider, we need to take a few things into consideration.
+
+First! Have we searched for providers that might do what we are looking for on [github](https://github.com/topics/netman)? It could be that a provider exists to handle `X` protocol. If not (or you feel like making your own anyway), onto the second question
+
+Second! What is the target program(s) of our provider? For `docker`, we care about the `docker` program. Thus, we will need to ensure that `docker` exists when the provider is initialized, and _not_ intialize (along with log) that we were not able to find all our dependencies. This is critical for users when they are expecting to be able to use a provider and it isn't present. The inevitable `"It didn't work"` can be prevented with proper error handling and communication with the user on when your dependencies aren't met.
+
+Third! What edge cases might we run into while communicating with our program (`docker` in this case), and how will we handle them? It is important to know what _might_ go wrong beforehand and ensure that we account for those scenarios, or at the very least call them out so the `user` has some point of reference upon errors.
+In `docker's` case, the following considerations need to be accounted for
+- Docker isn't installed
+    - In this case, we should simply not initialize (this is covered more below)
+- The target container doesn't exist
+    - In this case, we should simply reject (return `nil`) any requests to this container, as well as notify the user that their request is nonsensical.
+- The target container isn't running
+    - Here, we can handle this in one of 3 ways
+        - We can die and error out that the container isn't running
+        - We can prompt the user to see if we should attempt to start the container
+        - We can attempt to autostart the container
+- The target container doesn't have the appropriate programs installed for introspection
+    - Our preferred method of traversing the file system will be to execute `find` within the container (much like we do in the `ssh` provider). This should be available on _most_ containers but it might not be. If this is the case, we can do one of the following options
+        - We can die and complain that we can't properly introspect the container
+        - We can try a fallback program for introspection (such as `ls`)
+        - We can try utilizing docker tools to externally interface with the container contents
+
+With out considerations in mind (and valid research done), lets dive into creating our new provider!
+
+#### First Steps
+
+The first thing to do is create a new repo for our provider (`docker` will be included in the `Netman` but for the sake of this guide, we will create a new repository)
+
+```shell
+$ git init docker-provider-netman
+Initialized empty Git repository in /home/miversen/git/docker-provider-netman/.git/
+```
+
+There is no specific naming convention for providers, name your provider whatever you would like!
+
+Once we have our `provider` repo started, lets enter the directory and create the following file structure
+
+```shell
+$ cd docker-provider-netman
+$ mkdir -p lua/docker-provider-netman
+$ cd lua/docker-provider-netman
+$ touch init.lua
+```
+Here we are creating the basic `lua` file structure that `neovim` will be looking for when a user attempts to import our plugin.
+At this point, your project should look something like this
+```shell
+❯ ls -R docker-provider-netman 
+.:
+lua
+
+./lua:
+docker-provider-netman
+
+./lua/docker-provider-netman:
+init.lua
+```
+
+Or more clearly
+```
+> lua
+    > docker-provider-netman
+        > init.lua
+```
+
+Lets add the `init.lua` (in its current blank form) to the repo
+```shell
+$ git add init.lua
+```
+
+We can verify that the file has been added via
+```shell
+$ git status
+On branch master
+
+No commits yet
+
+Changes to be committed:
+  (use "git rm --cached <file>..." to unstage)
+        new file:   init.lua
+```
+
+Lets stage and commit it so we have a safe fallback when we are working!
+```shell
+$ git stage init.lua
+$ git commit -m "Initial Filestructure"
+[master (root-commit) 64aacb6] Initial Filestructure
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+ create mode 100644 lua/docker-provider-netman/init.lua
+ ```
+ You should get something like the above. If you are having issues with working through git, [atlassian](https://www.atlassian.com/git) provides a very helpful walkthrough of how git works and how to use it. Moving forward, we will focus on the development of the plugin and less on the stuff going on around it (meaning, there won't be more shell commands or explainations about git/shell)
+
+#### Creating our basic provider structure
+
+[The Netman API calls the following attributes that must be defined on every provider](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#providers-1)
+- read
+- write
+- delete
+- name
+- get_metadata
+- protocol_patterns
+- name
+- version
+
+It also calls out the following optional functions
+- init
+- close_connection
 
 ### Integration with api
 
