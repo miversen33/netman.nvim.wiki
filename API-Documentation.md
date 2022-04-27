@@ -73,7 +73,7 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
 ## init(core_providers)
 
 - Version Added: 0.1
-- core_providers
+- `core_providers`
     - Type: [Array](https://www.lua.org/pil/11.1.html)
     - Details: `core_providers` is an optional array that can be provided on API initialization. If not provided, this will default to [`netman.providers`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/init.lua)
 - Returns: nil
@@ -84,7 +84,7 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
     - **This function _does not_ need to be called when importing `netman.api`**
 ## dump_info(output_path)
 - Version Added: 0.1
-- output_path
+- `output_path`
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: `output_path` is optional and defaults to `$HOME/*random string*` where `*random string*` is a randomly generated 10 character string
 - Returns: nil
@@ -95,7 +95,7 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
         - Open this file in a new `NetmanLogs` filetype buffer for viewing
 ## unload(buffer_index)
 - Version Added: 0.1
-- buffer_index
+- `buffer_index`
     - Type: [Integer](https://www.lua.org/pil/2.3.html)
     - Details: `buffer_index` is the index of the buffer to be unloaded from the [`api`](#api)'s current state.
 - Returns: nil
@@ -106,7 +106,7 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
     - Unload will call `close_connection` on the associated provider if the provider implemented `close_connection`
 ## load_provider(provider_path)
 - Version Added: 0.1
-- provider_path
+- `provider_path`
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: `provider_path` should be the string path to import a provider. For example [`netman.provider.ssh`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/ssh.lua)
 - Returns: nil
@@ -124,10 +124,10 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
         - Register `autocommands` that link the providers [`protocols`](#protocol) to `Netman` to be handled by the [`API`](#api)
 ## load_explorer(explorer_path, force)
 - Version Added: 0.9
-- explorer_path
+- `explorer_path`
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: `explorer_path` should be the string path to import a explorer shim. For example [`netman.provider.explore_shim`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/explore_shim.lua)
-- force
+- `force`
     - Type: [Boolean](https://www.lua.org/pil/2.2.html)
     - Details: `force` is used to indicate if we should _force_ use of this explorer path
 - Returns: nil
@@ -138,10 +138,10 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
     - [`load_explorer`](#loadexplorerexplorerpath-force) is a sub function that is called by [`load_provider`](#loadproviderproviderpath). It is advised that you call [`load_provider`](#loadproviderproviderpath) when loading _any provider_ in `Netman`, including an `explorer_shim`.
 ## read(buffer_index, path)
 - Version Added: 0.1
-- buffer_index
+- `buffer_index`
     - Type: [Integer](https://www.lua.org/pil/2.3.html)
     - Details: **Required** Index of the buffer to associate the uri with, stored within [`api`](#api) and used as the key to access state objects associated with the buffer. If nil (but provided), [`api`](#api) delays association until the `URI` is claimed later. For more details on this process, please consult the [developer guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
-- path
+- `path`
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: The [`URI`](#uri) to open. This is passed directly to the associated provider for this [`URI`](#uri)
 - Returns
@@ -166,7 +166,7 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
         - [READ_TYPE.EXPLORE](#read-type-explore)
 ## delete(delete_path)
 - Version Added: 0.1
-- delete_path
+- `delete_path`
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: The string [`URI`](#uri) to delete.
 - Returns: nil
@@ -179,10 +179,10 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
     - [`delete`](#deletedeletepath) is available to be called via the `:Nmdelete` vim command
 ## write(buffer_index, write_path)
 - Version Added: 0.1
-- buffer_index
+- `buffer_index`
     - Type: [Integer](https://www.lua.org/pil/2.3.html)
     - Details: The buffer index associated with the write path
-- write_path
+- `write_path`
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: The string [`URI`](#uri) to create
 - Returns: nil
@@ -191,6 +191,16 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
 - Notes
     - [`write`](#writebufferindex-writepath) does an asychronous call to the [`provider`](#provider)'s `write` method and then immediately returns back so the user can continue working. **DO NOT EXPECT THIS TO BLOCK**
     - [`write`](#writebufferindex-writepath) is available to be called via the `:Nmwrite` vim command
+## get_metadata(requested_metadata)
+- Version Added: Pending
+- `requested_metadata`
+    - Type: [Array](https://www.lua.org/pil/11.1.html)
+    - Details: `requested_metadata` should be an array of [valid METADATA](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/options.lua) options
+- Returns
+    - `key`, `value` pairs table where the key is each item in `requested_metadata` and the `value` is what was returned by the provider
+- Throws: nil
+- Notes
+    - This is a WIP and pending additional implementation/integration
 ## version
 - Version Added: 0.1
 - Notes
@@ -207,6 +217,7 @@ There are several required attributes a provider must implement, those being
 - [`read`](#readuri-cache)
 - [`write`](#writebufferindex-uri-cache)
 - [`delete`](#deleteuri-cache)
+- [`get_metadata`](#getmetadatarequestedmetadata)
 - [`name`](#name)
 - [`protocol_patterns`](#protocolpatterns)
 - [`version`](#version-1)
@@ -229,7 +240,7 @@ Details on how to implement a [`provider`](#providers) can be found within the [
 - [`uri`](#uri)
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: The string [`URI`](#uri) to read
-- cache
+- `cache`
     - Type: [Table](https://www.lua.org/pil/2.5.html)
     - Details: The `table` object that is stored and managed by the [`api`](#api). The `api` gets this object from the [`provider`](#provider)'s [`init`](). For more details on how the cache works, consult the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 - Returns
@@ -256,13 +267,13 @@ Details on how to implement a [`provider`](#providers) can be found within the [
     **NOTE** This is subject to change as the current approach isn't the most ideal way of handling this
 ## write(buffer_index, uri, cache)
 - Version Added: 0.1
-- buffer_index
+- `buffer_index`
     - Type: [Integer](https://www.lua.org/pil/2.3.html)
     - Details: The buffer index associated with the write path
-- uri
+- `uri`
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: The string [`URI`](#uri) to create
-- cache
+- `cache`
     - Type: [Table](https://www.lua.org/pil/2.5.html)
     - Details: The `table` object that is stored and managed by the [`api`](#api). The `api` gets this object from the [`provider`](#provider)'s [`init`](). For more details on how the cache works, consult the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 - Returns: nil
@@ -273,10 +284,10 @@ Details on how to implement a [`provider`](#providers) can be found within the [
     - **NOTE: [`api`](#api) calls the [`write`](#writebufferindex-uri-cache) function asychronously and thus the provider cannot expect the [`api`](#api) to block on it. The provider should get whatever details it will need for the write immediately before doing any long running tasks as those resources may change over time**
 ## delete(uri, cache)
 - Version Added: 0.1
-- uri
+- `uri`
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: The string [`URI`](#uri) to create
-- cache
+- `cache`
     - Type: [Table](https://www.lua.org/pil/2.5.html)
     - Details: The `table` object that is stored and managed by the [`api`](#api). The `api` gets this object from the [`provider`](#provider)'s [`init`](). For more details on how the cache works, consult the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 - Returns: nil
@@ -285,9 +296,18 @@ Details on how to implement a [`provider`](#providers) can be found within the [
 - Notes
     - [`api`](#api) does not currently provide any tools for dealing with oddities in the delete process (user verification, permission error, network failure, etc), and those errors and validations are left up to the provider to handle.
     - **NOTE: [`api`](#api) calls the [`delete`](#deleteuri-cache) function asychronously and thus the provider cannot expect the [`api`](#api) to block on it. The provider should get whatever details it will need for the dealete immediately before doing any long running tasks as those resources may change over time**
+## get_metadata(requested_metadata)
+- Version Added: Pending
+- `requested_metadata`
+    - Type: [Table](https://www.lua.org/pil/2.5.html)
+    - Details: `requested_metadata` will be a `key`, `value` table where the `key` a valid [METADATA](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/options.lua) option (more info to come)
+- Returns: `requested_metadata`
+- Throws: nil
+- Notes
+    - This will be called by [`api`](#api) whenever the user requests additional metadata about a link/destination. The `keys` are all valid [`stat` flags](https://man7.org/linux/man-pages/man2/lstat.2.html) and [`api`](#api) will expect the data returned to conform to the datatypes that `stat` will return for those flags
 ## init(configuration_options)
 - Version Added: 0.1
-- configuration_options
+- `configuration_options`
     - Type: [Table](http://www.lua.org/pil/2.4.html)
     - Details: WIP (currently unused)
 - Returns
@@ -297,13 +317,14 @@ Details on how to implement a [`provider`](#providers) can be found within the [
     - **[`init`](#initconfigurationoptions) is an optional function that will be called immediately after import of the [`provider`](#providers) if it exists**
     - This function's intended purpose is to allow the [`provider`](#providers) to verify that the environment it is being ran in is capable of handling it (IE, the environment meets whatever requirements the [`provider`](#provider) has), though it can be used for whatever the [`provider`](#providers) need in order to ensure it is ready to run
 ## close_connection(buffer_index, uri, cache)
-- buffer_index
+- Version Added: 0.1
+- `buffer_index`
     - Type: [Integer](https://www.lua.org/pil/2.3.html)
     - Details: The buffer index associated with the write path
-- uri
+- `uri`
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: The string [`URI`](#uri) to create
-- cache
+- `cache`
     - Type: [Table](https://www.lua.org/pil/2.5.html)
     - Details: The `table` object that is stored and managed by the [`api`](#api). The `api` gets this object from the [`provider`](#provider)'s [`init`](). For more details on how the cache works, consult the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 - Returns: nil
@@ -327,7 +348,7 @@ Details on how to implement a [`provider`](#providers) can be found within the [
 # Shims(WIP)
 ## explore(details)
 - Version Added: 0.9
-- details
+- `details`
     - Type: [Table](https://www.lua.org/pil/2.5.html)
     - Details: The explore object will contain the a table with the following `key`, `value` pairs
         - parent: Integer pointing to the location in `details` that is the parent object
