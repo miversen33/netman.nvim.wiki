@@ -95,7 +95,7 @@ In `docker's` case, the following considerations need to be accounted for
         - We can try a fallback program for introspection (such as `ls`)
         - We can try utilizing docker tools to externally interface with the container contents
 
-With out considerations in mind (and valid research done), lets dive into creating our new provider!
+With these considerations in mind (and valid research done), lets dive into creating our new provider!
 
 #### First Steps
 
