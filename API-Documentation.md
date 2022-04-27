@@ -198,7 +198,33 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
     - It's a version tag, what notes do you need?
 
 # Providers
+A [`provider`](#providers) is a program (neovim plugin in the case of `Netman`) that acts as a middle man between [`api`](#api) and external programs. The [`providers`](#providers) job is to communicate with said external programs and return consistently formatted data to the [`api`](#api) so it can be returned to the user to be handled.
 
+An example of a provider is [`netman.providers.ssh`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/ssh.lua)
+When creating a provider, there are several key things to keep in mind.
+[`api`](#api) chooses which provider to use for a given [`uri`](#uri) based on the [`provider`](#providers) `protocol_patterns`. These patterns are extracted and analyzed when a [`provider`](#providers) registers itself with the [`api`](#api) on its [`load_provider`](#loadproviderproviderpath) call (**which is required in order to have your [`provider`](#providers) be made available to consume [`uri`](#uri)s from the user**)
+
+There are several required attributes a provider must implement, those being
+- [`read`](#readuri-cache)
+- [`write`](#writebufferindex-uri-cache)
+- [`delete`](#deleteuri-cache)
+- [`name`](#name)
+- [`protocol_patterns`](#protocolpatterns)
+- [`version`](#version-1)
+
+There are additional optional attributes that if implemented, will be called during the lifecycle of the provider and buffers associated with it. Those being
+- init
+- close_connection
+
+There are 2 key variables that are provided with most calls to a [`provider`](#providers) by the [`api`](#api). Those are
+- [`uri`](#uri)
+- `cache`
+
+The [`uri`](#uri) is the string representation of the remote data that the user wishes to interface with. A [`uri`](#uri) is traditionally represented in the following manner `protocol://host_authentication_information/path` and [`api`](#api) uses this assumption to determine if a [`provider`](#providers) should handle that [`uri`](#uri) or not. 
+
+The `cache` object is a `table` that is either returned by the [`providers`](#providers) [`init`](#init) function, or created (as an empty table) by [`api`](#api) if one was not returned. This is a safe place for the [`provider`](#providers) to store `state` as it is not manipulated by anything else (including the [`api`](#api), other [`providers`](#providers), etc) and stores any changes made to it by the [`provider`](#providers). This is especially useful when establishing the intial details from the [`uri`](#uri) so the [`provider`](#providers) doesn't have to continually reparse a [`uri`](#uri)
+
+Details on how to implement a [`provider`](#providers) can be found within the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 ## read(uri, cache)
 - Version Added: 0.1
 - [`uri`](#uri)
