@@ -219,7 +219,7 @@ There are several required attributes a provider must implement, those being
 - [`delete`](#deleteuri-cache)
 - [`get_metadata`](#getmetadatarequestedmetadata)
 - [`name`](#name)
-- [`protocol_patterns`](#protocolpatterns)
+- [`protocol_patterns`](#protocol_patterns)
 - [`version`](#version-1)
 
 There are additional optional attributes that if implemented, will be called during the lifecycle of the provider and buffers associated with it. Those being
