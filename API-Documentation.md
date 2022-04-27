@@ -213,7 +213,7 @@ There are several required attributes a provider must implement, those being
 - [`version`](#version-1)
 
 There are additional optional attributes that if implemented, will be called during the lifecycle of the provider and buffers associated with it. Those being
-- init
+- [`init`](#initconfigurationoptions)
 - close_connection
 
 There are 2 key variables that are provided with most calls to a [`provider`](#providers) by the [`api`](#api). Those are
@@ -222,7 +222,7 @@ There are 2 key variables that are provided with most calls to a [`provider`](#p
 
 The [`uri`](#uri) is the string representation of the remote data that the user wishes to interface with. A [`uri`](#uri) is traditionally represented in the following manner `protocol://host_authentication_information/path` and [`api`](#api) uses this assumption to determine if a [`provider`](#providers) should handle that [`uri`](#uri) or not. 
 
-The `cache` object is a `table` that is either returned by the [`providers`](#providers) [`init`](#init) function, or created (as an empty table) by [`api`](#api) if one was not returned. This is a safe place for the [`provider`](#providers) to store `state` as it is not manipulated by anything else (including the [`api`](#api), other [`providers`](#providers), etc) and stores any changes made to it by the [`provider`](#providers). This is especially useful when establishing the intial details from the [`uri`](#uri) so the [`provider`](#providers) doesn't have to continually reparse a [`uri`](#uri)
+The `cache` object is a `table` that is created (as an empty table) by [`api`](#api) after calling the [`provider's`](#providers) [`init`](#initconfigurationoptions) function. This is a safe place for the [`provider`](#providers) to store `state` as it is not manipulated by anything else (including the [`api`](#api), other [`providers`](#providers), etc) and stores any changes made to it by the [`provider`](#providers). This is especially useful when establishing the intial details from the [`uri`](#uri) so the [`provider`](#providers) doesn't have to continually reparse a [`uri`](#uri)
 
 Details on how to implement a [`provider`](#providers) can be found within the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 ## read(uri, cache)
@@ -286,6 +286,32 @@ Details on how to implement a [`provider`](#providers) can be found within the [
 - Notes
     - [`api`](#api) does not currently provide any tools for dealing with oddities in the delete process (user verification, permission error, network failure, etc), and those errors and validations are left up to the provider to handle.
     - **NOTE: [`api`](#api) calls the [`delete`](#deleteuri-cache) function asychronously and thus the provider cannot expect the [`api`](#api) to block on it. The provider should get whatever details it will need for the dealete immediately before doing any long running tasks as those resources may change over time**
+## init(configuration_options)
+- Version Added: 0.1
+- configuration_options
+    - Type: [Table](http://www.lua.org/pil/2.4.html)
+    - Details: WIP (currently unused)
+- Returns
+    - Should return a `true`/`false` depending on if the provider was able to properly initialize itself
+- Throws: nil
+- Notes
+    - **[`init`](#initconfigurationoptions) is an optional function that will be called immediately after import of the [`provider`](#providers) if it exists**
+    - This function's intended purpose is to allow the [`provider`](#providers) to verify that the environment it is being ran in is capable of handling it (IE, the environment meets whatever requirements the [`provider`](#provider) has), though it can be used for whatever the [`provider`](#providers) need in order to ensure it is ready to run
+## close_connection(buffer_index, uri, cache)
+- buffer_index
+    - Type: [Integer](https://www.lua.org/pil/2.3.html)
+    - Details: The buffer index associated with the write path
+- uri
+    - Type: [String](http://www.lua.org/pil/2.4.html)
+    - Details: The string [`URI`](#uri) to create
+- cache
+    - Type: [Table](https://www.lua.org/pil/2.5.html)
+    - Details: The `table` object that is stored and managed by the [`api`](#api). The `api` gets this object from the [`provider`](#provider)'s [`init`](). For more details on how the cache works, consult the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+- Returns: nil
+- Throws: nil
+- Notes
+    - **[`close_connection`](#closeconnectionbufferindex-uri-cache) is an optional function that will be called immediately after a `BufUnload` event if called from `vim`, if [`close_connection`](#closeconnectionbufferindex-uri-cache) exists on the provider**
+    - This function's intended purpose is to allow the [`provider`](#providers) to clean up after a buffer has been closed. The intent being to allow the [`provider`](#providers) a way to close out existing connections to remote locations, close files, etc
 ## name
 - Version Added: 0.1
 - Notes: The string name of the provider
