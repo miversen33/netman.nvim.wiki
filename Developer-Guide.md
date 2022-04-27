@@ -166,6 +166,12 @@ $ git commit -m "Initial Filestructure"
  ```
  You should get something like the above. If you are having issues with working through git, [atlassian](https://www.atlassian.com/git) provides a very helpful walkthrough of how git works and how to use it. If you are just getting started on Neovim and/or lua development, [`nanotree`](https://github.com/nanotee/nvim-lua-guide) has created an excellent guide! Moving forward, we will focus on the development of the plugin and less on the stuff going on around it (meaning, there won't be more shell commands or explainations about git/shell)
 
+To make it so that `neovim` will load our new provider into memory during startup, lets link our project to `neovim's` runtime directory
+```shell
+$ ln -s $HOME/git/docker-provider-netman/ $HOME/.local/share/nvim/site/pack/plugins/opt/docker-provider-netman/
+```
+**Note: If you use a plugin manager, consult your plugin manager on how to load local plugins**
+
 #### Creating our basic provider structure
 
 Lets create another lua file (in the same location as `init.lua`)
@@ -178,7 +184,6 @@ This is where we will put the logic for our provider!
 - read
 - write
 - delete
-- name
 - get_metadata
 - protocol_patterns
 - name
@@ -227,6 +232,158 @@ As well as the Netman log!
 ```
 
 The netman logs will be critical in working through the various errors we will encounter on this journey. For more details on troubleshooting, head over to [how to troubleshoot your shiny new provider](#how-to-troubleshoot-your-shiny-new-provider)
+
+#### So what happened?
+Why did we get the above errors? What is the code we put in `init.lua` doing? What to do the logs mean Mason?!
+Lets close neovim and review the above sections
+**Note: Due to how lua imports packages, a close and reopen of neovim is required for each import. Work is being done to allow Netman to help alleviate this process**
+
+Lets start with the code above
+```lua
+-- init.lua
+vim.g.netman_log_level = 1
+local docker_provider = "docker-provider-netman.docker"
+require("netman.api"):load_provider(docker_provider)
+```
+These 3 lines are doing the following
+```lua
+vim.g.netman_log_level = 1
+```
+We are setting the netman log level to level 1 (DEBUG mode). Log levels for Netman range from 1-4 (as laid out in [troubleshooting steps](#how-to-troubleshoot-your-shiny-new-provider)). Setting it to 1 means we will get _alot_ of logs which is quite helpful when we are creating a new provider! Just remember to remove this line before putting your code in production or users will have _lots_ of logs!
+```lua
+local docker_provider = "docker-provider-netman.docker"
+require("netman.api"):load_provider(docker_provider)
+```
+Here we are telling `netman.api`'s [`load_provider`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#load_providerprovider_path) function to load our new provider "docker-provider-netman.docker". When we load our provider into Netman, the string that is provided _should_ be the same string that an end user would use to `require` our provider, as that is exactly what Netman does!
+
+So now that we know what the code is doing (vaguely), what do the errors mean?
+The main log
+```
+"Failed to initialize provider: docker-provider-netman.docker. This is likely due to it not being loaded into neovim correctly. Please ensure you have installed this plugin/provider"
+```
+Is displayed to indicate to the user that the listed provider (`docker-provider-netman.docker`) is not a valid provider. This is correct, as our provider does not implement the [above listed](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#providers-1) requirments to be considered a `Netman compatible provider™`
+
+Lets `stub` these functions and variables so that we can begin development within Netman
+```lua
+-- init.lua
+vim.g.netman_log_level = 1
+local docker_provider = "docker-provider-netman.docker"
+require("netman.api"):load_provider(docker_provider)
+```
+
+```lua
+-- docker.lua
+local M = {}
+
+M.protocol_patterns = {}
+M.name = 'docker'
+M.version = 0.1
+
+function M:read(uri, cache)
+
+end
+
+function M:write(buffer_index, uri, cache)
+
+end
+
+function M:delete(uri, cache)
+
+end
+
+function M:get_metadata(requested_metadata)
+
+end
+
+function M:init(config_options)
+
+end
+
+function M:close_connection(buffer_index, uri, cache)
+
+end
+
+return M
+```
+
+Rerunning our require
+```vim 
+:luafile init.lua
+```
+
+> We now don't see any errors! Success right?!
+
+Unfortunately not. If we check the Netman logs, you will see the following lines
+
+```
+[2022-04-26 22:57:22] [SID: wqdzzelrxombbco] [Level: DEBUG]  -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:412 "Attempting to import provider: docker-provider-netman.docker"  {
+  status = true
+}
+[2022-04-26 22:57:22] [SID: wqdzzelrxombbco] [Level: INFO]   -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:422 "Validating Provider: docker-provider-netman.docker"
+[2022-04-26 22:57:22] [SID: wqdzzelrxombbco] [Level: INFO]   -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:433 "Validation finished"
+[2022-04-26 22:57:22] [SID: wqdzzelrxombbco] [Level: DEBUG]  -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:445 "Initializing docker-provider-netman.docker:0.1"
+[2022-04-26 22:57:22] [SID: wqdzzelrxombbco] [Level: DEBUG]  -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:447 "Found init function for provider!"
+[2022-04-26 22:57:22] [SID: wqdzzelrxombbco] [Level: WARN]   -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:450 "docker-provider-netman.docker:0.1 refused to initialize. Discarding"
+```
+> What gives?!
+
+Reading through the logs, we can see a handful of things going on here. Netman _did_ successfully import the provider, as shown by "`Validation finished`". However, the last line is what throws us off. Why did Netman refuse to load our provider? "`docker-provider-netman.docker:0.1 refused to initialize. Discarding`"
+
+This was thrown because we created the optional _init_ method and did not return anything from it. Thus when Netman checked to see if it can use us, we did _not_ say yes and therefore it assumes _no_ the `docker` provider is not ready to be used, and discards us. This is a safeguard in place to ensure that if a provider has initialization to perform, it is able to tell us it is indeed ready to move forward. Failure to inform Netman you are ready results in being discarded so as to not accidentally call you when you are not usable. The [API Doc](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#initconfiguration_options) puts it well
+> Should return a true/false depending on if the provider was able to properly initialize itself
+
+As we did _not_ return true, initialization is considered a failure. For now, lets add a `return true` to the bottom of our `docker.lua`
+
+```lua
+local M = {}
+
+M.protocol_patterns = {}
+M.name = 'docker'
+M.version = 0.1
+
+function M:read(uri, cache)
+
+end
+
+function M:write(buffer_index, uri, cache)
+
+end
+
+function M:delete(uri, cache)
+
+end
+
+function M:get_metadata(requested_metadata)
+
+end
+
+function M:init(config_options)
+
+    return true
+end
+
+function M:close_connection(buffer_index, uri, cache)
+
+end
+
+return M
+```
+
+When we run it this time
+```
+:luafile init.lua
+```
+
+We will get the following output
+```
+[2022-04-26 23:06:26] [SID: uhrhnkjctoymgwt] [Level: INFO]   -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:422 "Validating Provider: docker-provider-netman.docker"
+[2022-04-26 23:06:26] [SID: uhrhnkjctoymgwt] [Level: INFO]   -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:433 "Validation finished"
+[2022-04-26 23:06:26] [SID: uhrhnkjctoymgwt] [Level: DEBUG]  -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:445 "Initializing docker-provider-netman.docker:0.1"
+[2022-04-26 23:06:26] [SID: uhrhnkjctoymgwt] [Level: DEBUG]  -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:447 "Found init function for provider!"
+[2022-04-26 23:06:26] [SID: uhrhnkjctoymgwt] [Level: INFO]   -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:515 "Initialized docker-provider-netman.docker successfully!"
+```
+Success!
+Netman accepted our provider! We are now ready to move into interfacing with Docker and the Netman API
 
 ### Integration with api
 
