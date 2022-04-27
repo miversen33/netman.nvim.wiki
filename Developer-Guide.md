@@ -99,7 +99,7 @@ With out considerations in mind (and valid research done), lets dive into creati
 
 #### First Steps
 
-The first thing to do is create a new repo for our provider (`docker` will be included in the `Netman` but for the sake of this guide, we will create a new repository)
+The first thing to do is create a new repo for our provider (`docker` will be included in the `Netman` core but for the sake of this guide, we will create a new repository)
 
 ```shell
 $ git init docker-provider-netman
