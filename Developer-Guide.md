@@ -386,6 +386,7 @@ Success!
 Netman accepted our provider! We are now ready to move into interfacing with Docker and the Netman API
 
 ### Integration with api
+#### Implementing Read
 > So with Netman accepting our provider, we are ready to begin editing docker uris right?!
 
 Not exactly. If you try to open a docker uri (something like `docker://somecontainer/somepath`), a new vim buffer will be opened for this uri, but it will be considered a file and our provider will _not_ be called. To verify this, consider the following change to the `read` function in our `docker.lua` file
