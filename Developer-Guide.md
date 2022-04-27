@@ -70,6 +70,8 @@ A provider should return consistent data (as declared in the [api documentation]
 
 So you want to create a provider for `protocol X`? You've come to the right place! We are going to be creating a provider for [`docker`](https://www.docker.com/), follow along!
 
+Before we get started, ensure that you have `netman` installed! [Head back to the README for more details on how to install netman if you have forgotten how!](https://github.com/miversen33/netman.nvim)
+
 ### Initial Considerations
 
 Before we can begin creating our shiny new provider, we need to take a few things into consideration.
@@ -166,6 +168,12 @@ $ git commit -m "Initial Filestructure"
 
 #### Creating our basic provider structure
 
+Lets create another lua file (in the same location as `init.lua`)
+```shell
+$ touch docker.lua
+```
+This is where we will put the logic for our provider!
+
 [The Netman API calls the following attributes that must be defined on every provider](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#providers-1)
 - read
 - write
@@ -179,6 +187,46 @@ $ git commit -m "Initial Filestructure"
 It also calls out the following optional functions
 - init
 - close_connection
+
+Failure to declare any of these attributes will result in the Netman api failing to import our provider! To demonstrate this, lets setup our provider to be loaded by Netman. Add the following code to your `init.lua`
+```lua
+-- init.lua
+vim.g.netman_log_level = 1
+local docker_provider = "docker-provider-netman.docker"
+require("netman.api"):load_provider(docker_provider)
+```
+Before we can test our code, lets get the logs opened up so we can see what is happening. Netman logs can be found in `$HOME/.local/share/nvim/netman/logs.txt`
+Open a shell and tail the file
+```shell
+$ tail -f $HOME/.local/share/nvim/netman/logs.txt
+```
+
+And then from your neovim editor, run the following command
+```vim
+:luafile init.lua
+```
+
+You will be greeted with lots of errors! You can see them both in `neovim`
+```
+"Failed to initialize provider: docker-provider-netman.docker. This is likely due to it not being loaded into neovim correctly. Please ensure you have installed this plugin/provider"
+E5113: Error while calling lua chunk: .../site/pack/packer/start/netman.nvim/lua/netman/utils.lua:242: "Failed to initialize provider: docker-provider-netman.docker. This is likely due to it not being loaded into neovim co
+rrectly. Please ensure you have installed this plugin/provider"
+stack traceback:
+        [C]: in function 'error'
+        .../site/pack/packer/start/netman.nvim/lua/netman/utils.lua:242: in function '_log'
+        .../site/pack/packer/start/netman.nvim/lua/netman/utils.lua:279: in function 'error'
+        ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:414: in function 'load_provider'
+```
+
+As well as the Netman log!
+```
+[2022-04-26 22:34:29] [SID: rwqmhmpzqjfhzne] [Level: DEBUG]  -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:412 "Attempting to import provider: docker-provider-netman.docker"  {
+  status = false
+}
+[2022-04-26 22:34:29] [SID: rwqmhmpzqjfhzne] [Level: ERROR]  -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:414 "Failed to initialize provider: docker-provider-netman.docker. This is likely due to it not being loaded into neovim correctly. Please ensure you have installed this plugin/provider"
+```
+
+The netman logs will be critical in working through the various errors we will encounter on this journey. For more details on troubleshooting, head over to [how to troubleshoot your shiny new provider](#how-to-troubleshoot-your-shiny-new-provider)
 
 ### Integration with api
 
