@@ -433,7 +433,7 @@ If we reload Neovim _again_ we will now see the following log
 [2022-04-26 23:24:20] [SID: yoactdtovslrwdu] [Level: INFO]   -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:515 "Initialized docker-provider-netman.docker successfully!"
 ```
 
-Here we can see the usual logs we saw earlier about intialization, but there are **new** logs being output now! Logs about connection `docker://*` to Netman!
+Here we can see the usual logs we saw earlier about intialization, but there are **new** logs being output now! Logs about connecting `docker://*` to Netman!
 If we try to edit the above `docker://somecontainer/somepath`
 ```
 :edit docker://somecontainer/somepath
