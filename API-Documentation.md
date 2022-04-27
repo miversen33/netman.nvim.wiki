@@ -22,7 +22,6 @@ The [`Shim`](#shimswip) are the bridge between the [`api`](#api) and external fi
 Notable functions within a [`shim`](#shimswip) are
 - [`explore`](#exploredetails)
 
-
 Each of these 3 pieces have their own specification which is laid out below. For more details on how these parts interact, as well as how Netman as whole works, please checkout the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 
 ## What to expect from this documentation
@@ -56,7 +55,7 @@ The [`api`](#api) is the core of `Netman` and all processing of remote data is d
 
 - The [`api`](#api) should be strict
 - The [`api`](#api) should be consistent
-- The [`api`](#api) should as few decisions as possible
+- The [`api`](#api) should make as few decisions as possible
 - The [`api`](#api) should not manipulate data
 
 With these concepts in mind, the [`api`](#api) is able to ensure a _stable_ contract between the user and [`provider`](#providers) without either having to interface much with the other.
