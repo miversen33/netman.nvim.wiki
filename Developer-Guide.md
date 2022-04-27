@@ -162,7 +162,7 @@ $ git commit -m "Initial Filestructure"
  1 file changed, 0 insertions(+), 0 deletions(-)
  create mode 100644 lua/docker-provider-netman/init.lua
  ```
- You should get something like the above. If you are having issues with working through git, [atlassian](https://www.atlassian.com/git) provides a very helpful walkthrough of how git works and how to use it. Moving forward, we will focus on the development of the plugin and less on the stuff going on around it (meaning, there won't be more shell commands or explainations about git/shell)
+ You should get something like the above. If you are having issues with working through git, [atlassian](https://www.atlassian.com/git) provides a very helpful walkthrough of how git works and how to use it. If you are just getting started on Neovim and/or lua development, [`nanotree`](https://github.com/nanotee/nvim-lua-guide) has created an excellent guide! Moving forward, we will focus on the development of the plugin and less on the stuff going on around it (meaning, there won't be more shell commands or explainations about git/shell)
 
 #### Creating our basic provider structure
 
