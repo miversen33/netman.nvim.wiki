@@ -60,7 +60,11 @@ Additionally, Netman _does_ expose a vim command `:Nmwrite` which directs to the
 
 ### What is a provider?
 
+A provider is a program that sits between Netman and an external data source that is not reachable in "traditional" means. An example of a provider is the [builtin ssh provider, `netman.providers.ssh`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/ssh.lua). In this case, the `ssh` provider sits between Netman and `ssh` related programs (`ssh`, `sftp`, `scp`), and since it has implemented the required provider interface, `api` is able to safely assume that it can be communicated with to gather information from the various `ssh` related programs when a user requests to do so (with a `uri`, such as `sftp://myhost/my/super/secret/file`).
 
+A provider should return consistent data (as declared in the [api documentation](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readbuffer_index-path)), though it does not have to store anything within the local filesystem.
+
+> That sounds pretty cool but Netman doesn't support X protocol.
 
 ## How to create a provider!
 
