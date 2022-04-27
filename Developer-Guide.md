@@ -261,7 +261,7 @@ The main log
 ```
 "Failed to initialize provider: docker-provider-netman.docker. This is likely due to it not being loaded into neovim correctly. Please ensure you have installed this plugin/provider"
 ```
-Is displayed to indicate to the user that the listed provider (`docker-provider-netman.docker`) is not a valid provider. This is correct, as our provider does not implement the [above listed](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#providers-1) requirments to be considered a `Netman compatible provider™`
+Is displayed to indicate to the user that the listed provider (`docker-provider-netman.docker`) is not a valid provider. This is correct, as our provider does not implement the [above listed](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#providers-1) requirements to be considered a `Netman compatible provider™`
 
 Lets `stub` these functions and variables so that we can begin development within Netman
 ```lua
@@ -332,7 +332,7 @@ Reading through the logs, we can see a handful of things going on here. Netman _
 This was thrown because we created the optional _init_ method and did not return anything from it. Thus when Netman checked to see if it can use us, we did _not_ say yes and therefore it assumes _no_ the `docker` provider is not ready to be used, and discards us. This is a safeguard in place to ensure that if a provider has initialization to perform, it is able to tell us it is indeed ready to move forward. Failure to inform Netman you are ready results in being discarded so as to not accidentally call you when you are not usable. The [API Doc](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#initconfiguration_options) puts it well
 > Should return a true/false depending on if the provider was able to properly initialize itself
 
-As we did _not_ return true, initialization is considered a failure. For now, lets add a `return true` to the bottom of our `docker.lua`
+As we did _not_ return true, initialization is considered a failure. For now, lets add a `return true` to the bottom of our init function in `docker.lua`
 
 ```lua
 local M = {}
