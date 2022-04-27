@@ -52,7 +52,7 @@ When a `ReadCmd` event is fired, Netman forwards the associated `uri` to its `re
 
 Additionally, Netman _does_ expose a vim command `:Nmread` which directs to the `read` api. This _can_ be used by the user but is more meant for **you** the developer.
 
-When a `WriteCmd` event is fired, Netman forwards the associated `uri` to its `write` command, where the api grabes the cached provider and informs it that the user wishes to write out their buffer to this uri. [More details on how `write` work are explained in the api documentation](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#writebuffer_index-write_path)
+When a `WriteCmd` event is fired, Netman forwards the associated `uri` to its `write` command, where the api grabs the cached provider and informs it that the user wishes to write out their buffer to this uri. [More details on how `write` works is explained in the api documentation](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#writebuffer_index-write_path)
 
 Additionally, Netman _does_ expose a vim command `:Nmwrite` which directs to the `write` api. This _can_ be used by the user but is more meant for **you** the developer.
 
