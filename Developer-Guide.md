@@ -583,6 +583,7 @@ function M:init(config_options)
     log.info("Docker path: '" .. docker_path .. "' -- Version Info: " .. command_output.stdout)
     return true
 end
+-- Rest of file
 ```
 
 #### Implementing Read
