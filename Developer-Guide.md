@@ -563,6 +563,7 @@ function M:init(config_options)
     command_options[command_flags.IGNORE_WHITESPACE_OUTPUT_LINES] = true
     command_options[command_flags.STDERR_JOIN] = ''
     command_options[command_flags.STDOUT_JOIN] = ''
+
     local command_output = shell(command, command_options)
     local docker_path, error = command_output.stdout, command_output.stderr
     if error ~= '' or docker_path == '' then
@@ -571,6 +572,7 @@ function M:init(config_options)
         if docker_path == '' then log.warn("Docker was not found on path!") end
         return false
     end
+    
     local docker_version_command = "docker -v"
     command_output = shell(docker_version_command, command_options)
     if command_output.stderr ~= '' or command_output.stdout == '' then
@@ -581,7 +583,6 @@ function M:init(config_options)
     log.info("Docker path: '" .. docker_path .. "' -- Version Info: " .. command_output.stdout)
     return true
 end
-
 ```
 
 #### Implementing Read
