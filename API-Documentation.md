@@ -1,5 +1,6 @@
 The "API" of Netman consists of 3 parts. Those parts are
-## [API](#api) (Redundant I know but :man_shrugging:)
+## [API](#api) 
+(Redundant I know but :man_shrugging:)
 ## [Providers](#providers)
 ## [Shims](#shimswip)
 
