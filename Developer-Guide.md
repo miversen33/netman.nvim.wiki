@@ -386,10 +386,21 @@ Success!
 Netman accepted our provider! We are now ready to move into interfacing with Docker and the Netman API
 
 ### Integration with api
-#### Implementing Read
+#### Implementing Init
+##### Reference Points
+- [vim.fn.jobstart](https://neovim.io/doc/user/builtin.html#jobstart())
+- [docker](https://docs.docker.com/engine/)
+- [command](https://man7.org/linux/man-pages/man1/command.1p.html)
+
 > So with Netman accepting our provider, we are ready to begin editing docker uris right?!
 
-Not exactly. If you try to open a docker uri (something like `docker://somecontainer/somepath`), a new vim buffer will be opened for this uri, but it will be considered a file and our provider will _not_ be called. To verify this, consider the following change to the `read` function in our `docker.lua` file
+Not exactly. We are missing 2 key things before the user can utilize our provider
+- We haven't defined any protocol patterns yet
+- [We should look back at our considerations earlier](#initial-considerations)
+> In `docker's` case, the following considerations need to be accounted for
+> - Docker isn't installed
+
+Addressing the first `We haven't defined any protocol patterns yet`, if we have not defined protocol patterns, Netman will accept our intialization but wont link protocols to our provider to consume. If you try to open a docker uri (something like `docker://somecontainer/somepath`), a new vim buffer will be opened for this uri, but it will be considered a file and our provider will _not_ be called. To verify this, consider the following change to the `read` function in our `docker.lua` file
 ```lua
 -- docker.lua
 function M:read(uri, cache)
@@ -405,7 +416,6 @@ During the `load_provider` call we do in `init`, Netman is reading the contents 
 -- docker.lua
 M.protocol_patterns = {}
 ```
-
 Thus, while Netman _did_ accept our provider, it did not register any protocols to us. To fix that, lets get a pattern added to our protocol patterns
 ```lua
 -- docker.lua
@@ -459,19 +469,121 @@ we will see the following logs
 [2022-04-26 23:26:32] [SID: htsmyzufhpjsgkd] [Level: WARN]   -- ...m/site/pack/packer/start/netman.nvim/lua/netman/init.lua:15  "No command returned for read of docker://somecontainer/somepath"
 ```
 
-Without getting to indepth on what the logs mean, there is 1 specific log we care about
 > [2022-04-26 23:26:32] [SID: htsmyzufhpjsgkd] [Level: DEBUG]  -- ...er-provider-netman/lua/docker-provider-netman/docker.lua:8   "Loading Docker URI!"
 
-That is our log from the `read` function! Our provider was called by Netman!
+**Success!** We can now see that our `read` function was called
 
-> So what do the other messages mean?
+However, we still have our second point to handle.
+> [We should look back at our considerations earlier](#initial-considerations)
+> . In `docker's` case, the following considerations need to be accounted for
+> - Docker isn't installed
 
-When in debug mode, alot of messages about what Netman is doing in the background will appear. Things like 
+We haven't checked to ensure that our provider can actually be useful to the end user, so lets do that!
+
+In our case, we simply need to ensure that the `docker` command is available on our path ([and that the user can execute it](https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user)).
+
+Lets look at how we might check if the docker command is available and usable _outside_ the Netman framework.
+
+If `docker` exists, using the [`command`](https://man7.org/linux/man-pages/man1/command.1p.html) shell function will give us the following output
+```shell
+$ command -v docker; echo $?
+/usr/bin/docker
+0
 ```
-No cache table found for index: 1. Creating one now
-No cache object associated with protocol: docker for index: 1. Attempting to claim one
-Reaching out to provider: docker-provider-netman.docker:0.1 to initialize connection for path: docker://somecontainer/somepath
+**Note: `echo $?` is printing out the exit code from command. 0 is a success here**
+
+If `docker` doesn't exist, the function will give us the following output
+```shell
+$ command -v docker; echo $?
+1
 ```
-are simply Netman logging out what it is doing/seeing as it is working through opening the requested uri.
+Notice that here we do not get any `STDOUT` from the command, and the exit code is 1? This means that `docker` is not available on the path. This is a great way for us to check if docker is installed, we can execute the above line and consume `STDOUT`.
+
+Great! So we have a command we can run, lets get that put in our `init` function!
+```lua
+function M:init(config_options)
+    local command = 'command -v docker' -- command we are going to run as discussed above
+    local stdout = {} -- empty table to capture standard output from vim.fn.jobstart
+    local stderr = {} -- empty table to capture standard error from vim.fn.jobstart
+    vim.fn.jobwait({vim.fn.jobstart(command, {
+        on_stdout = function(job_id, output) for _, line in ipairs(output) do table.insert(stdout, line) end end,
+        on_stderr = function(job_id, output) for _, line in ipairs(output) do table.insert(stderr, line) end end
+    })}) -- Run job, capture output from standard out and standard error, and wait for job to finish
+    local error = table.concat(stderr, '') -- Merge stderr into a string
+    local docker_path = table.concat(stdout, '') -- Merge stdout into a string
+    if error ~= '' or docker_path == '' then -- If we got an error or _didn't_ get stdout, we need to fail
+        require("netman.utils").notify.error("Unable to verify docker is available to run!")
+        if error ~= '' then require("netman.utils").log.warn("Found error during check for docker: " .. error) end
+        if docker_path == '' then require("netman.utils").log.warn("Docker was not found on path!") end
+        return false
+    end
+    -- Success!
+    require("netman.utils").log.info("Docker found at '" .. docker_path .. "'!")
+    return true
+end
+```
+
+The above is certainly a mouthful. It is worth looking at alternative tools for command interfacing such as [`netman.utils`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation) or the fantastic [plenary.nvim](https://github.com/nvim-lua/plenary.nvim)
+
+Below is a cleaned up way of doing this with the provided tools in `netman.utils`
+```lua
+function M:init(config_options)
+    local command = 'command -v docker'
+    local command_flags = require("netman.options").utils.command
+    local command_options = {}
+    command_options[command_flags.IGNORE_WHITESPACE_ERROR_LINES] = true
+    command_options[command_flags.IGNORE_WHITESPACE_OUTPUT_LINES] = true
+    command_options[command_flags.STDERR_JOIN] = ''
+    command_options[command_flags.STDOUT_JOIN] = ''
+    local command_output = require("netman.utils").run_shell_command(command, command_options)
+    local docker_path, error = command_output.stdout, command_output.stderr
+    if error ~= '' or docker_path == '' then
+        require("netman.utils").notify.error("Unable to verify docker is available to run!")
+        if error ~= '' then require("netman.utils").log.warn("Found error during check for docker: " .. error) end
+        if docker_path == '' then require("netman.utils").log.warn("Docker was not found on path!") end
+        return false
+    end
+    require("netman.utils").log.info("Docker found at '" .. docker_path .. "'!")
+    return true
+end
+```
+
+With the above in place, we can now safely assume that if Netman is interfacing with us, our dependencies are available for us. It is also worth logging out relevant information for future use. Below is the finished product of the `init` function
+```lua
+-- docker.lua
+local log = require("netman.utils").log
+local notify = require("netman.utils").notify
+local shell = require("netman.utils").run_shell_command
+local command_flags = require("netman.options").utils.command
+-- Rest of file
+function M:init(config_options)
+    local command = 'command -v docker'
+    local command_options = {}
+    command_options[command_flags.IGNORE_WHITESPACE_ERROR_LINES] = true
+    command_options[command_flags.IGNORE_WHITESPACE_OUTPUT_LINES] = true
+    command_options[command_flags.STDERR_JOIN] = ''
+    command_options[command_flags.STDOUT_JOIN] = ''
+    local command_output = shell(command, command_options)
+    local docker_path, error = command_output.stdout, command_output.stderr
+    if error ~= '' or docker_path == '' then
+        notify.error("Unable to verify docker is available to run!")
+        if error ~= '' then log.warn("Found error during check for docker: " .. error) end
+        if docker_path == '' then log.warn("Docker was not found on path!") end
+        return false
+    end
+    local docker_version_command = "docker -v"
+    command_output = shell(docker_version_command, command_options)
+    if command_output.stderr ~= '' or command_output.stdout == '' then
+        notify.error("Invalid docker version information found!")
+        log.info("Received Docker Version Error: " .. command_output.stderr)
+        return false
+    end
+    log.info("Docker path: '" .. docker_path .. "' -- Version Info: " .. command_output.stdout)
+    return true
+end
+
+```
+
+#### Implementing Read
 
 ### How to troubleshoot your shiny new provider
