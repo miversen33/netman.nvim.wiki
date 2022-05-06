@@ -1542,4 +1542,56 @@ end
 It is worth noting that we are informing the user in the event of a failed write.  
 Its also valuable to consider, the [`API Documentation`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#writebuffer_index-uri-cache) calls out that `write` should be able to perform asynchronously.
 
+#### Implementing Delete
+
+Delete will actually follow _effectively_ the same logic as `write`, however since `Deleting` is so simple, this section will be very brief. Below is a quick docker implementation of what `delete` would look like
+```lua
+-- docker.lua
+-- rest of file
+function M:delete(uri)
+    -- It is _not_ safe to assume we already
+    -- have a cache, additionally its possible
+    -- that the uri provided doesn't match the
+    -- cache uri so we should verify the cache
+    -- we were given has contents
+    local cache = _parse_uri(uri)
+    local path = shell_escape(cache.path)
+    local command = 'docker exec ' .. cache.container .. ' rm -rf ' .. path
+
+    local command_options = {}
+    command_options[command_flags.IGNORE_WHITESPACE_ERROR_LINES] = true
+    command_options[command_flags.STDERR_JOIN] = ''
+
+    vim.ui.input({
+        prompt = 'Are you sure you wish to delete ' .. cache.path .. ' in container ' .. cache.container .. '? [y/N] ',
+        default = 'N'
+    }
+    , function(input)
+        if input:match('^[yYeEsS]$') then
+            log.debug("Deleting URI: " .. uri .. ' with command: ' .. command)
+            local command_output = shell(command, command_options)
+            local success = true
+            if command_output.stderr ~= '' then
+                log.warn("Received Error: " .. command_output.stderr)
+            end
+            if success then
+                notify.warn("Successfully Deleted " .. cache.path .. ' from container ' .. cache.container)
+            else
+                notify.warn("Failed to delete " .. cache.path .. ' from container ' .. cache.container .. '! See logs (:Nmlogs) for more details')
+            end
+        elseif input:match('^[nNoO]$') then
+            notify.warn("Delete Request Cancelled")
+        end
+    end)
+end
+-- rest of file
+```
+A few key points about `delete`
+1) [Delete is not provided the cache](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#deleteuri)
+    - This is because the location that the user may be requesting to have deleted may not have a cache associated with it within Netman. Netman only gets its cache object from the providers `read` function, and that function may not have been called on the URI that deletion has been requested for.
+2) Confirm your deletion before doing it
+    - This is not necessarily standard and more just helping protect a user from themselves. Accidental deletions calls may happen from time to time and it is worth making the process of deleting a file/directory a bit harder (in this case, requiring confirmation). 
+
 ### How to troubleshoot your shiny new provider
+
+#### My write function has a different URI than what is in my cache!
