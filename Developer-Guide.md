@@ -56,7 +56,7 @@ When a `WriteCmd` event is fired, Netman forwards the associated `uri` to its `w
 
 Additionally, Netman _does_ expose a vim command `:Nmwrite` which directs to the `write` api. This _can_ be used by the user but is more meant for **you** the developer.
 
-> There is alot of talk about providers
+> There is a lot of talk about providers
 
 ### What is a provider?
 
@@ -164,7 +164,7 @@ $ git commit -m "Initial Filestructure"
  1 file changed, 0 insertions(+), 0 deletions(-)
  create mode 100644 lua/docker-provider-netman/init.lua
  ```
- You should get something like the above. If you are having issues with working through git, [atlassian](https://www.atlassian.com/git) provides a very helpful walkthrough of how git works and how to use it. If you are just getting started on Neovim and/or lua development, [`nanotree`](https://github.com/nanotee/nvim-lua-guide) has created an excellent guide! Moving forward, we will focus on the development of the plugin and less on the stuff going on around it (meaning, there won't be more shell commands or explainations about git/shell)
+ You should get something like the above. If you are having issues with working through git, [atlassian](https://www.atlassian.com/git) provides a very helpful walk through of how git works and how to use it. If you are just getting started on Neovim and/or lua development, [`nanotree`](https://github.com/nanotee/nvim-lua-guide) has created an excellent guide! Moving forward, we will focus on the development of the plugin and less on the stuff going on around it (meaning, there won't be more shell commands or explanations about git/shell)
 
 To make it so that `neovim` will load our new provider into memory during startup, lets link our project to `neovim's` runtime directory
 ```shell
@@ -214,8 +214,7 @@ And then from your neovim editor, run the following command
 You will be greeted with lots of errors! You can see them both in `neovim`
 ```
 "Failed to initialize provider: docker-provider-netman.docker. This is likely due to it not being loaded into neovim correctly. Please ensure you have installed this plugin/provider"
-E5113: Error while calling lua chunk: .../site/pack/packer/start/netman.nvim/lua/netman/utils.lua:242: "Failed to initialize provider: docker-provider-netman.docker. This is likely due to it not being loaded into neovim co
-rrectly. Please ensure you have installed this plugin/provider"
+E5113: Error while calling lua chunk: .../site/pack/packer/start/netman.nvim/lua/netman/utils.lua:242: "Failed to initialize provider: docker-provider-netman.docker. This is likely due to it not being loaded into neovim correctly. Please ensure you have installed this plugin/provider"
 stack traceback:
         [C]: in function 'error'
         .../site/pack/packer/start/netman.nvim/lua/netman/utils.lua:242: in function '_log'
@@ -249,7 +248,7 @@ These 3 lines are doing the following
 ```lua
 vim.g.netman_log_level = 1
 ```
-We are setting the netman log level to level 1 (DEBUG mode). Log levels for Netman range from 1-4 (as laid out in [troubleshooting steps](#how-to-troubleshoot-your-shiny-new-provider)). Setting it to 1 means we will get _alot_ of logs which is quite helpful when we are creating a new provider! Just remember to remove this line before putting your code in production or users will have _lots_ of logs!
+We are setting the netman log level to level 1 (DEBUG mode). Log levels for Netman range from 1-4 (as laid out in [troubleshooting steps](#how-to-troubleshoot-your-shiny-new-provider)). Setting it to 1 means we will get _a lot_ of logs which is quite helpful when we are creating a new provider! Just remember to remove this line before putting your code in production or users will have _lots_ of logs!
 ```lua
 local docker_provider = "docker-provider-netman.docker"
 require("netman.api"):load_provider(docker_provider)
@@ -400,7 +399,7 @@ Not exactly. We are missing 2 key things before the user can utilize our provide
 > In `docker's` case, the following considerations need to be accounted for
 > - Docker isn't installed
 
-Addressing the first `We haven't defined any protocol patterns yet`, if we have not defined protocol patterns, Netman will accept our intialization but wont link protocols to our provider to consume. If you try to open a docker uri (something like `docker://somecontainer/somepath`), a new vim buffer will be opened for this uri, but it will be considered a file and our provider will _not_ be called. To verify this, consider the following change to the `read` function in our `docker.lua` file
+Addressing the first `We haven't defined any protocol patterns yet`, if we have not defined protocol patterns, Netman will accept our initialization but wont link protocols to our provider to consume. If you try to open a docker uri (something like `docker://somecontainer/somepath`), a new vim buffer will be opened for this uri, but it will be considered a file and our provider will _not_ be called. To verify this, consider the following change to the `read` function in our `docker.lua` file
 ```lua
 -- docker.lua
 function M:read(uri, cache)
@@ -443,7 +442,7 @@ If we reload Neovim _again_ we will now see the following log
 [2022-04-26 23:24:20] [SID: yoactdtovslrwdu] [Level: INFO]   -- ...im/site/pack/packer/start/netman.nvim/lua/netman/api.lua:515 "Initialized docker-provider-netman.docker successfully!"
 ```
 
-Here we can see the usual logs we saw earlier about intialization, but there are **new** logs being output now! Logs about connecting `docker://*` to Netman!
+Here we can see the usual logs we saw earlier about initialization, but there are **new** logs being output now! Logs about connecting `docker://*` to Netman!
 
 If we try to edit the above `docker://somecontainer/somepath`
 ```
@@ -629,7 +628,7 @@ This will work perfectly for us for reading and writing files, but what about di
 - We can utilize the [`find`]() command
 - We can utilize the `docker container export` command to dump the container to a local `tar` file and introspect that
 
-There are dditional considerations to make in this situation. [`Our initial considerations`](#initial-considerations) will be key here as well
+There are additional considerations to make in this situation. [`Our initial considerations`](#initial-considerations) will be key here as well
 > - The target container doesn't exist
 >     - In this case, we should simply reject (return `nil`) any requests to this container, as well as notify the user that their request is nonsensical.
 > - The target container isn't running
@@ -638,13 +637,13 @@ There are dditional considerations to make in this situation. [`Our initial cons
 >         - We can prompt the user to see if we should attempt to start the container
 >         - We can attempt to autostart the container
 
-We will also need to address the container state before attempting to read. **For simplicity sake, we are going to implement our provider to _only_ handle if the container exists, and if the contianer has our dependencies (`find`/`ls`, `rm`).
+We will also need to address the container state before attempting to read. **For simplicity sake, we are going to implement our provider to _only_ handle if the container exists, and if the container has our dependencies (`find`/`ls`, `rm`).
 
 The last thing we will need to do is _parse_ the URI to get the required components we will need for our container.
 This is a pretty simple (albeit longish) process, and this is where we are going to start with our code.
 
 ##### Parsing URI
-To parse a URI, we have to set rules on what a `URI` for our provider will look like. For details on what this can look like, we can refer back to the [`mainpage README`](https://github.com/miversen33/netman.nvim#ssh) as it calls out a `URI spec` for the [`ssh`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/ssh.lua) provider 
+To parse a URI, we have to set rules on what a `URI` for our provider will look like. For details on what this can look like, we can refer back to the [`main page README`](https://github.com/miversen33/netman.nvim#ssh) as it calls out a `URI spec` for the [`ssh`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/ssh.lua) provider 
 > $PROTOCOL://[$USERNAME@]$HOSTNAME[:$PORT]/[//][$PATH]
 
 In the case of `docker` we wont care about the middle section much, so lets refactor this a bit to fit our needs
@@ -757,7 +756,7 @@ We will following this `find-and-replace` pattern throughout the entire URI. Let
     details.container = uri:match("^([%a%c%d%s%-_%.]*)") or ''
     uri = uri:gsub("^([%a%c%d%s%-_%.]*)", '')
 ```
-Notice that again we are consuming everyhing from the beginning of the line up through some defined end? This is because we replaced the `protocol` (the previous beginning of the line) with `''`, which allows us to continue picking off the front of the string.
+Notice that again we are consuming everything from the beginning of the line up through some defined end? This is because we replaced the `protocol` (the previous beginning of the line) with `''`, which allows us to continue picking off the front of the string.
 Finally, lets get the path
 ```lua
     local path_head, path_body = uri:match('^([/]+)(.*)$')
@@ -824,7 +823,7 @@ uri_details = {
     type = "DIRECTORY"
 }
 ```
-which is exactly what we want! Lets clean up the above code to be more managable
+which is exactly what we want! Lets clean up the above code to be more manageable
 ```lua
 -- docker.lua
 local log = require("netman.utils").log
@@ -1042,7 +1041,7 @@ end
 The above follows a very similar pattern to our previous [is container alive](#docker-read-implementation) code we wrote so there isn't a need to rehash this.
 
 Lastly we need to handle the event where the container _is_ running and we can interface with it (arguably the hardest part here).
-Lets first consider if we are dealing with a file or directory? If we have a file, we should do 1 form of logic and if we have a directory we should do another form of logic. Especially as our directory will require us to verfy that the container has
+Lets first consider if we are dealing with a file or directory? If we have a file, we should do 1 form of logic and if we have a directory we should do another form of logic. Especially as our directory will require us to verify that the container has
 dependencies available for us!
 
 ##### Read File Implementation
@@ -1052,6 +1051,7 @@ Starting with file handling
 -- docker.lua
 -- rest of file
 local _read_file = function(container, container_file, local_file)
+    container_file = shell_escape(container_file)
     local command = 'docker cp -L ' .. container .. ':/' .. container_file .. ' ' .. local_file
 
     local command_options = {}
@@ -1122,11 +1122,11 @@ We will be presented with a buffer containing our `hello world` text, which is f
 
 ##### Read Directory Implementation
 
-> Reading files into your buffer is great and all but what if you want to explore a directory? Who wants to put the absolute path of a file to edit anyway? Thats alot of work!
+> Reading files into your buffer is great and all but what if you want to explore a directory? Who wants to put the absolute path of a file to edit anyway? Thats a lot of work!
 
 You are correct! Lets look at how we would read a directory with [`Netman's Read`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache) spec!
 
-**WARNING: This is going to be a bit of dense code section, there is alot of assumptions that you as the developer _know how to interface with the underlying protocol you are using_. Here, there are alot of assumptions on `find` knowledge as well as `docker knowledge`. These things are _not_ covered here**
+**WARNING: This is going to be a bit of dense code section, there is a lot of assumptions that you as the developer _know how to interface with the underlying protocol you are using_. Here, there are a lot of assumptions on `find` knowledge as well as `docker knowledge`. These things are _not_ covered here**
 
 Using our above code snippet for the `read` function, lets add another bit of logic to deal with if the `file_type` is `api_flags.ATTRIBUTES.DIRECTORY`
 
@@ -1153,7 +1153,7 @@ end
 -- rest of file
 ```
 
-This stub code ensures that we will now have the abilty to read both `files` in our docker container as well as `directories` in our container
+This stub code ensures that we will now have the ability to read both `files` in our docker container as well as `directories` in our container
 
 From here, lets work through how we would implement a relatively simple `read_directory` function.
 
@@ -1163,7 +1163,7 @@ To read a directory we need the following items (at minimum)
 - Directory Contents Type (File (destination) or Directory (link)).
 <!-- Explain Links vs Destination more-->
 
-In our case, we have verified that the contianer we are interfacing with _has_ the required commands for us to introspect it (we will be using `find`), so we need to establish how to gather that information with `find`.  
+In our case, we have verified that the container we are interfacing with _has_ the required commands for us to introspect it (we will be using `find`), so we need to establish how to gather that information with `find`.  
 **Note: As you work through interfacing with your protocol provider, be sure to take into account how you will handle your dependencies being unavailable!**
 
 Below is the command we are going to use with `find` to gather the contents of a directory. This guide (and thus the below code) is not meant to be a template for how to read directory contents, and thus will not be explained. There are sections of the below code that are specific to how to interface with `Netman` and those will be commented as such to explain what they are doing. Things related to how we navigate throughout a docker container, reading the output of find, etc will be left up to you as the developer to work through.
@@ -1225,7 +1225,7 @@ local _process_find_results = function(container, results)
             -- Here we are looping parsing the compiled output from 
             -- `find` to pick together the parts of it that we need
             -- to return to `Netman`.
-            -- **NOTE: Names that are capitlized are pulled
+            -- **NOTE: Names that are capitalized are pulled
             -- from Netman.options.explorer.METADATA and 
             -- must match what is in there in order to be
             -- passed to the explorer shim!**
@@ -1261,7 +1261,7 @@ local _process_find_results = function(container, results)
     -- displayed by the explorer) to `../` as this is commonly
     -- what users understand to mean `go up a level`
     return {remote_files = parsed_details, parent = size}
-    -- As perscribed in https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache this is returning the expected `table` for the explorer
+    -- As prescribed in https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache this is returning the expected `table` for the explorer
 end
 
 local _read_directory = function(cache, container, directory)
@@ -1333,6 +1333,8 @@ As stated earlier, the above codeblock is _mostly_ about how to interface with `
 
 Metadata options are detailed more in the [`API Spec`]()
 
+The last thing we need to do with `read` is save our cache! Right now we are creating a new cache for every read and this is expensive and unnecessary! 
+
 #### Implementing Write
 
 Now that we can open files and directories, we need to support writing back to our container. Lucky for us, the hard part here is done!  
@@ -1344,7 +1346,9 @@ Netman will reach out to our provider's `write` function for both of these event
 ```lua
 -- docker.lua
 -- rest of file
+function M:write(buffer_index, uri, cache)
 
-function M:write()
+end
+-- rest of file
 ```
 ### How to troubleshoot your shiny new provider
