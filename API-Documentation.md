@@ -282,22 +282,22 @@ Details on how to implement a [`provider`](#providers) can be found within the [
 - Notes
     - [`api`](#api) does not currently provide any tools for dealing with oddities in the write process (permission error, network failure, etc), and those errors and validations are left up to the provider to handle.
     - **NOTE: [`api`](#api) calls the [`write`](#writebufferindex-uri-cache) function asynchronously and thus the provider cannot expect the [`api`](#api) to block on it. The provider should get whatever details it will need for the write immediately before doing any long running tasks as those resources may change over time**
-## delete(uri, cache)
+## delete(uri)
 - Version Added: 0.1
 - `uri`
     - Type: [String](http://www.lua.org/pil/2.4.html)
     - Details: The string [`URI`](#uri) to create
-- `cache`
-    - Type: [Table](https://www.lua.org/pil/2.5.html)
-    - Details: The `table` object that is stored and managed by the [`api`](#api). The `api` gets this object from the [`provider`](#provider)'s [`init`](). For more details on how the cache works, consult the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 - Returns: nil
 - Throws
     - It is acceptable to throw any errors that are encountered in the process of delete the requested [`URI`](#uri)
 - Notes
     - [`api`](#api) does not currently provide any tools for dealing with oddities in the delete process (user verification, permission error, network failure, etc), and those errors and validations are left up to the provider to handle.
     - **NOTE: [`api`](#api) calls the [`delete`](#deleteuri-cache) function asynchronously and thus the provider cannot expect the [`api`](#api) to block on it. The provider should get whatever details it will need for the delete immediately before doing any long running tasks as those resources may change over time**
-## get_metadata(requested_metadata)
+## get_metadata(cache, requested_metadata)
 - Version Added: Pending
+- `cache`
+    - Type: [Table](https://www.lua.org/pil/2.5.html)
+    - Details: The `table` object that is stored and managed by the [`api`](#api). The `api` gets this object from the [`provider`](#provider)'s [`init`](). For more details on how the cache works, consult the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 - `requested_metadata`
     - Type: [Table](https://www.lua.org/pil/2.5.html)
     - Details: `requested_metadata` will be a `key`, `value` table where the `key` a valid [METADATA](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/options.lua) option (more info to come)
