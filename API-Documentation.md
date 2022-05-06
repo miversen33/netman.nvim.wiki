@@ -157,8 +157,8 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
     - "No tree explorer loaded" error
         - The [`provider`](#provider) attempted to load an explorer when one wasn't available to load
 - Notes
-    - [`read`](#readbufferindex-path) is accesible via the `:Nmread` command which is made available by `netman.init`. It is also automatically called on [`FileReadCmd`](https://neovim.io/doc/user/autocmd.html#FileReadCmd) and [`BufReadCmd`](https://neovim.io/doc/user/autocmd.html#BufRead) `vim` events. The end user should _not_ have to directly interface with `netman.api.read`, instead prefering to let `vim` handle that via the above listed events.
-    - Read operates on a generate-and-reserve model where it generates buffer details (via calls to the associated [`provider`](#provider)) and then depending on results from the provider it will either claim the buffer details immediately or wait for the [`provider`](#provider) to inform it that it is safe to do so. This is especially useful when opening multiple files via different providers as [`api`](#api) will not conflict with itself trying to organize buffers to buffer objects while juggling the various (potentially asychronous) providers
+    - [`read`](#readbufferindex-path) is accessible via the `:Nmread` command which is made available by `netman.init`. It is also automatically called on [`FileReadCmd`](https://neovim.io/doc/user/autocmd.html#FileReadCmd) and [`BufReadCmd`](https://neovim.io/doc/user/autocmd.html#BufRead) `vim` events. The end user should _not_ have to directly interface with `netman.api.read`, instead preferring to let `vim` handle that via the above listed events.
+    - Read operates on a generate-and-reserve model where it generates buffer details (via calls to the associated [`provider`](#provider)) and then depending on results from the provider it will either claim the buffer details immediately or wait for the [`provider`](#provider) to inform it that it is safe to do so. This is especially useful when opening multiple files via different providers as [`api`](#api) will not conflict with itself trying to organize buffers to buffer objects while juggling the various (potentially asynchronous) providers
     - [`read`](#readbufferindex-path) expects a return of 1 of 3 well defined types from the [`provider`](#provider)s [`read`](#readbufferindex-path) function, which are detailed more below. These types are
         - [READ_TYPE.FILE](#read-type-file)
             - If [`read`](#readbufferindex-path) is returned a [`READ_TYPE.FILE`](#read-type-file), it will assume that the information being read into the `vim` buffer is a local file. [`api`](#api) will document this and remember to clean up this local file after [`unload`](#unloadbufferindex) is called
@@ -189,7 +189,7 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
 - Throws
     - Any errors that the [`provider`](#provider) throws during the [`write`](#writebufferindex-writepath) process
 - Notes
-    - [`write`](#writebufferindex-writepath) does an asychronous call to the [`provider`](#provider)'s `write` method and then immediately returns back so the user can continue working. **DO NOT EXPECT THIS TO BLOCK**
+    - [`write`](#writebufferindex-writepath) does an asynchronous call to the [`provider`](#provider)'s `write` method and then immediately returns back so the user can continue working. **DO NOT EXPECT THIS TO BLOCK**
     - [`write`](#writebufferindex-writepath) is available to be called via the `:Nmwrite` vim command
 ## get_metadata(requested_metadata)
 - Version Added: Pending
@@ -207,7 +207,7 @@ The process of interfacing with the [`api`](#api) is outlined more in the [Devel
     - It's a version tag, what notes do you need?
 
 # Providers
-A [`provider`](#providers) is a program (neovim plugin in the case of `Netman`) that acts as a middle man between [`api`](#api) and external programs. The [`providers`](#providers) job is to communicate with said external programs and return consistently formatted data to the [`api`](#api) so it can be returned to the user to be handled.
+A [`provider`](#providers) is a program (`Neovim` plugin in the case of `Netman`) that acts as a middle man between [`api`](#api) and external programs. The [`providers`](#providers) job is to communicate with said external programs and return consistently formatted data to the [`api`](#api) so it can be returned to the user to be handled.
 
 An example of a provider is [`netman.providers.ssh`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/ssh.lua)
 When creating a provider, there are several key things to keep in mind.
@@ -232,7 +232,7 @@ There are 2 key variables that are provided with most calls to a [`provider`](#p
 
 The [`uri`](#uri) is the string representation of the remote data that the user wishes to interface with. A [`uri`](#uri) is traditionally represented in the following manner `protocol://host_authentication_information/path` and [`api`](#api) uses this assumption to determine if a [`provider`](#providers) should handle that [`uri`](#uri) or not. 
 
-The `cache` object is a `table` that is created (as an empty table) by [`api`](#api) after calling the [`provider's`](#providers) [`init`](#initconfigurationoptions) function. This is a safe place for the [`provider`](#providers) to store `state` as it is not manipulated by anything else (including the [`api`](#api), other [`providers`](#providers), etc) and stores any changes made to it by the [`provider`](#providers). This is especially useful when establishing the intial details from the [`uri`](#uri) so the [`provider`](#providers) doesn't have to continually reparse a [`uri`](#uri)
+The `cache` object is a `table` that is created (as an empty table) by [`api`](#api) after calling the [`provider's`](#providers) [`init`](#initconfigurationoptions) function. This is a safe place for the [`provider`](#providers) to store `state` as it is not manipulated by anything else (including the [`api`](#api), other [`providers`](#providers), etc) and stores any changes made to it by the [`provider`](#providers). This is especially useful when establishing the initial details from the [`uri`](#uri) so the [`provider`](#providers) doesn't have to continually re-parse a [`uri`](#uri)
 
 Details on how to implement a [`provider`](#providers) can be found within the [Developer Guide](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
 ## read(uri, cache)
@@ -262,7 +262,7 @@ Details on how to implement a [`provider`](#providers) can be found within the [
 - Throws
     - It is acceptable to throw any errors that are encountered in the process of opening the requested URI
 - Notes
-    - [`read`](#readuri-cache) is a `sychronous` operation, meaning [`api`](#api) will block and wait for _some_ result on read. This can be partially circumvented by returning `nil` and then calling `netman.api.read` at a later point with the same [`URI`](#uri) details as provided earlier. This is useful if the provider has to do some backend work before it can "read" the URI properly (IE, needs to get a password from the user, must register an endpoint, must create a container, etc). More details on the `read` process can be found in the [`Developer Guide`](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
+    - [`read`](#readuri-cache) is a `synchronous` operation, meaning [`api`](#api) will block and wait for _some_ result on read. This can be partially circumvented by returning `nil` and then calling `netman.api.read` at a later point with the same [`URI`](#uri) details as provided earlier. This is useful if the provider has to do some backend work before it can "read" the URI properly (IE, needs to get a password from the user, must register an endpoint, must create a container, etc). More details on the `read` process can be found in the [`Developer Guide`](https://github.com/miversen33/netman.nvim/wiki/Developer-Guide)
     - [`read`](#readuri-cache) **cannot** (currently) interface with the user immediately on vim open (this appears to be due to an issue in how the UI is loaded in vim). To circumvent this, there have been 2 functions added to `netman.utils`. These functions (`get_input`, `get_select`) will queue up `vim.ui.input` and `vim.ui.select` requests until `vim` has fired the `BufWinEnter` `autocommand`, at which point the queue is cleared out (and resolved) and subsequent entries simply override flow into the `vim.ui.input` and `vim.ui.select` functions. 
     **NOTE** This is subject to change as the current approach isn't the most ideal way of handling this
 ## write(buffer_index, uri, cache)
@@ -281,7 +281,7 @@ Details on how to implement a [`provider`](#providers) can be found within the [
     - It is acceptable to throw any errors that are encountered in the process of writing the requested [`URI`](#uri)
 - Notes
     - [`api`](#api) does not currently provide any tools for dealing with oddities in the write process (permission error, network failure, etc), and those errors and validations are left up to the provider to handle.
-    - **NOTE: [`api`](#api) calls the [`write`](#writebufferindex-uri-cache) function asychronously and thus the provider cannot expect the [`api`](#api) to block on it. The provider should get whatever details it will need for the write immediately before doing any long running tasks as those resources may change over time**
+    - **NOTE: [`api`](#api) calls the [`write`](#writebufferindex-uri-cache) function asynchronously and thus the provider cannot expect the [`api`](#api) to block on it. The provider should get whatever details it will need for the write immediately before doing any long running tasks as those resources may change over time**
 ## delete(uri, cache)
 - Version Added: 0.1
 - `uri`
@@ -295,7 +295,7 @@ Details on how to implement a [`provider`](#providers) can be found within the [
     - It is acceptable to throw any errors that are encountered in the process of delete the requested [`URI`](#uri)
 - Notes
     - [`api`](#api) does not currently provide any tools for dealing with oddities in the delete process (user verification, permission error, network failure, etc), and those errors and validations are left up to the provider to handle.
-    - **NOTE: [`api`](#api) calls the [`delete`](#deleteuri-cache) function asychronously and thus the provider cannot expect the [`api`](#api) to block on it. The provider should get whatever details it will need for the dealete immediately before doing any long running tasks as those resources may change over time**
+    - **NOTE: [`api`](#api) calls the [`delete`](#deleteuri-cache) function asynchronously and thus the provider cannot expect the [`api`](#api) to block on it. The provider should get whatever details it will need for the delete immediately before doing any long running tasks as those resources may change over time**
 ## get_metadata(requested_metadata)
 - Version Added: Pending
 - `requested_metadata`
