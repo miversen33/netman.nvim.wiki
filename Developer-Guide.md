@@ -673,15 +673,11 @@ function M:read(uri, cache)
     uri = uri:gsub("^([%a%c%d%s%-_%.]*)", '')
     local path_head, path_body = uri:match('^([/]+)(.*)$')
     path_body = path_body or ""
-    if (path_head:len() ~= 1 and path_head:len() ~= 3) then
-        require("netman.utils").notify.error("Error parsing path: Unable to parse path from uri: " .. details.base_uri .. '. Path should begin with either / (Relative) or /// (Absolute) but path begins with ' .. path_head)
+    if (path_head:len() ~= 1) then
+        require("netman.utils").notify.error("Error parsing path: Unable to parse path from uri: " .. details.base_uri .. '. Path should begin with / but path begins with ' .. path_head)
         return nil
     end
-    if path_head:len() == 1 then
-        details.path = "$HOME/" .. path_body
-    else
-        details.path = "/" .. path_body
-    end
+    details.path = "/" .. path_body
     if details.path:sub(-1) == '/' then
         details.file_type = require("netman.options").api.ATTRIBUTES.DIRECTORY
         details.return_type = require("netman.options").api.READ_TYPE.EXPLORE
@@ -721,8 +717,8 @@ The above will print out a the following useful log
   uri_details = {
     base_uri = "docker://somecontainer/some/file/",
     container = "somecontainer",
-    parent = "$HOME/some/",
-    path = "$HOME/some/file/",
+    parent = "/root/some/",
+    path = "/root/some/file/",
     protocol = "docker",
     return_type = "EXPLORE",
     type = "DIRECTORY"
@@ -769,19 +765,14 @@ Finally, lets get the path
 We refrain from putting the full path into the `details` table as we have for the other components as we have a bit of post processing to do on the string first. Below we are going to do a handful of things, each will be broken out and explained in chunks.
 ```lua
     path_body = path_body or ""
-    if (path_head:len() ~= 1 and path_head:len() ~= 3) then
-        require("netman.utils").notify.error("Error parsing path: Unable to parse path from uri: " .. details.base_uri .. '. Path should begin with either / (Relative) or /// (Absolute) but path begins with ' .. path_head)
+    if (path_head:len() ~= 1) then
+        require("netman.utils").notify.error("Error parsing path: Unable to parse path from uri: " .. details.base_uri .. '. Path should begin with / but path begins with ' .. path_head)
         return nil
     end
-    if path_head:len() == 1 then
-        details.path = "$HOME/" .. path_body
-    else
-        details.path = "/" .. path_body
-    end
+    details.path = "/" .. path_body
 ```
 1) We are setting a default value for `path_body` if it wasn't found in the above string parsing
 2) We are validating that the `path_head` matches our desired `/` or `///` path lead, as called out in our protocol spec.
-3) If `path_head` is `/`, we are making it `$HOME/` instead, to allow for relative pathing
 
 ```lua
     if details.path:sub(-1) == '/' then
@@ -826,8 +817,8 @@ From here, we end up with the below table
 uri_details = {
     base_uri = "docker://somecontainer/some/file/",
     container = "somecontainer",
-    parent = "$HOME/some/",
-    path = "$HOME/some/file/",
+    parent = "/root/some/",
+    path = "/root/some/file/",
     protocol = "docker",
     return_type = "EXPLORE",
     type = "DIRECTORY"
@@ -882,15 +873,11 @@ local _parse_uri = function(uri)
     uri = uri:gsub(container_pattern, '')
     local path_head, path_body = uri:match(path_pattern)
     path_body = path_body or ""
-    if (path_head:len() ~= 1 and path_head:len() ~= 3) then
-        notify.error("Error parsing path: Unable to parse path from uri: " .. details.base_uri .. '. Path should begin with either / (Relative) or /// (Absolute) but path begins with ' .. path_head)
+    if (path_head:len()) then
+        notify.error("Error parsing path: Unable to parse path from uri: " .. details.base_uri .. '. Path should begin with / but path begins with ' .. path_head)
         return {}
     end
-    if path_head:len() == 1 then
-        details.path = "$HOME/" .. path_body
-    else
-        details.path = "/" .. path_body
-    end
+    details.path = "/" .. path_body
     if details.path:sub(-1) == '/' then
         details.file_type = api_flags.ATTRIBUTES.DIRECTORY
         details.return_type = api_flags.READ_TYPE.EXPLORE
@@ -1346,4 +1333,18 @@ As stated earlier, the above codeblock is _mostly_ about how to interface with `
 
 Metadata options are detailed more in the [`API Spec`]()
 
+#### Implementing Write
+
+Now that we can open files and directories, we need to support writing back to our container. Lucky for us, the hard part here is done!  
+We will need to account for the following 2 actions here,
+- Write a file (this includes updating an existing file)
+- Create a directory
+
+Netman will reach out to our provider's `write` function for both of these events. Let's stub out what this will look like!
+```lua
+-- docker.lua
+-- rest of file
+
+function M:write()
+```
 ### How to troubleshoot your shiny new provider
