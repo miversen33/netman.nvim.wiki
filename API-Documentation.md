@@ -1,6 +1,5 @@
 The "API" of Netman consists of 3 parts. Those parts are
-## [API](#api) 
-(Redundant I know but :man_shrugging:)
+## [API](#api) (Redundant I know but :man_shrugging:)
 ## [Providers](#providers)
 ## [Shims](#shimswip)
 
@@ -220,7 +219,7 @@ There are several required attributes a provider must implement, those being
 - [`delete`](#deleteuri-cache)
 - [`get_metadata`](#getmetadatarequestedmetadata)
 - [`name`](#name)
-- [`protocol_patterns`](#protocol_patterns)
+- [`protocol_patterns`](#protocolpatterns)
 - [`version`](#version-1)
 
 There are additional optional attributes that if implemented, will be called during the lifecycle of the provider and buffers associated with it. Those being
@@ -254,7 +253,7 @@ Details on how to implement a [`provider`](#providers) can be found within the [
             - It is assumed that each entry in the array is 1 "line" to be displayed in the buffer. Conform to this assumption in order to use [`READ_TYPE.STREAM`](#read-type-stream)
         - A table containing the following `key`, `value` pairs, and [`READ_TYPE.EXPLORE`](#read-type-explore)
             - parent: Integer pointing to the location in `details` that is the parent object
-            - details: An array of table objects where each table contains the following `key`, `value` pairs
+            - details: An array of table objects where each table contains the following `key`, `value` (at minimum) pairs
                 - `FIELD_TYPE`: String
                 - `NAME`: String
                 - `URI`: String
