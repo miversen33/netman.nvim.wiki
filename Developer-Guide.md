@@ -555,6 +555,8 @@ local log = require("netman.utils").log
 local notify = require("netman.utils").notify
 local shell = require("netman.utils").run_shell_command
 local command_flags = require("netman.options").utils.command
+
+local invalid_permission_glob = '^Got permission denied while trying to connect to the Docker daemon socket at'
 -- Rest of file
 function M:init(config_options)
     local command = 'command -v docker'
@@ -572,9 +574,14 @@ function M:init(config_options)
         if docker_path == '' then log.warn("Docker was not found on path!") end
         return false
     end
-    
+
     local docker_version_command = "docker -v"
     command_output = shell(docker_version_command, command_options)
+    if command_output.stdout:match(invalid_permission_glob) then
+        notify.error("It appears you do not have permission to interact with docker on this machine. Please view https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user for more details")
+        log.info("Received invalid docker permission error: " .. command_output.stdout)
+        return false
+    end
     if command_output.stderr ~= '' or command_output.stdout == '' then
         notify.error("Invalid docker version information found!")
         log.info("Received Docker Version Error: " .. command_output.stderr)
@@ -587,5 +594,756 @@ end
 ```
 
 #### Implementing Read
+
+So we have implemented our `init` function, we should next consider the main use of any provider, the `read` function.
+
+There are 3 types of `read` events to consider. These are
+- [Streams](https://github.com/miversen33/netman.nvim/wiki/API-Documentation)
+- [Files](https://github.com/miversen33/netman.nvim/wiki/API-Documentation)
+- [Directories](https://github.com/miversen33/netman.nvim/wiki/API-Documentation)
+
+##### Read Streams
+When working within a remote filesystem, you as the provider may wish to return information to the user that is not from a file. This could be live results from a socket read, query results from a database query, dynamically generated content, etc. In these events, Netman provides a read type just for you! The [`READ_TYPE.STREAM`]((https://github.com/miversen33/netman.nvim/wiki/API-Documentation)) type. If you are working with a stream, be sure to follow the [`API Documentation`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache) for how to return these read types
+
+##### Read Files
+Of course we have a more traditional [`READ_TYPE.FILE`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation) as well, with documentation on how to utilize it found within the [`API Documentation`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache).
+
+##### Read Directories
+In the event that you are reading the contents of a directory, Netman provides a special kind of stream type. The [`READ_TYPE.EXPLORE`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation) is meant for just this purpose, and the `API Documentation`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache) lays out how to utilize it.
+
+It is wise to familiarize yourself with these 3 types as they are paramount to how Netman `read` operations operate. For our `docker` provider, we will be implementing the [`READ_TYPE.FILE`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation) and [`READ_TYPE.EXPLORE`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation) read types.
+
+##### Read Introspection
+Before we dive into how to implement these ([you can skip ahead if you're the impatient type](#docker-read-implementation)), we first need to examine how we would "read" a file and directory within the contents of the program(s) we are interfacing with. For this provider, that is docker.
+
+Lets head back to our shell and weigh our options. Docker providers a `copy` command which seems to be ideal for reading in files for us
+```shell
+$ docker help
+...
+Commands:
+...
+  cp          Copy files/folders between a container and the local filesystem
+...
+```
+This will work perfectly for us for reading and writing files, but what about directories? Docker doesn't provide a smooth/clean way for us to do this so we will have to consider a few choices.
+- We can utilize the [`find`]() command
+- We can utilize the `docker container export` command to dump the container to a local `tar` file and introspect that
+
+There are dditional considerations to make in this situation. [`Our initial considerations`](#initial-considerations) will be key here as well
+> - The target container doesn't exist
+>     - In this case, we should simply reject (return `nil`) any requests to this container, as well as notify the user that their request is nonsensical.
+> - The target container isn't running
+>     - Here, we can handle this in one of 3 ways
+>         - We can die and error out that the container isn't running
+>         - We can prompt the user to see if we should attempt to start the container
+>         - We can attempt to autostart the container
+
+We will also need to address the container state before attempting to read. **For simplicity sake, we are going to implement our provider to _only_ handle if the container exists, and if the contianer has our dependencies (`find`/`ls`, `rm`).
+
+The last thing we will need to do is _parse_ the URI to get the required components we will need for our container.
+This is a pretty simple (albeit longish) process, and this is where we are going to start with our code.
+
+##### Parsing URI
+To parse a URI, we have to set rules on what a `URI` for our provider will look like. For details on what this can look like, we can refer back to the [`mainpage README`](https://github.com/miversen33/netman.nvim#ssh) as it calls out a `URI spec` for the [`ssh`](https://github.com/miversen33/netman.nvim/blob/main/lua/netman/providers/ssh.lua) provider 
+> $PROTOCOL://[$USERNAME@]$HOSTNAME[:$PORT]/[//][$PATH]
+
+In the case of `docker` we wont care about the middle section much, so lets refactor this a bit to fit our needs
+> $PROTOCOL://$CONTAINER/[//]$PATH
+
+This is pretty clean and tells the user exactly how to access our provider. `Netman` does _not_ enforce `URI` conventions on the provider, aside from requiring the provider to specify its `$PROTOCOL(S)` that it handles. This means we as the provider will need to verify that a `URI` contains the relevant info.
+We can _actually_ just "borrow" and modify the code used in the `ssh` provider for this as it does a great job at handling `URI` validation. Below is what that code would look like, retrofitted to handle our above `docker uri` spec.
+```lua
+-- docker.lua
+-- beginning of file
+function M:read(uri, cache)
+    local details = {
+        base_uri     = uri
+        ,command     = nil
+        ,protocol    = nil
+        ,container   = nil
+        ,path        = nil
+        ,file_type   = nil
+        ,return_type = nil
+        ,parent      = nil
+        ,local_file  = nil
+    }
+    details.protocol = uri:match('^(.*)://')
+    uri = uri:gsub('^(.*)://', '')
+    details.container = uri:match("^([%a%c%d%s%-_%.]*)") or ''
+    uri = uri:gsub("^([%a%c%d%s%-_%.]*)", '')
+    local path_head, path_body = uri:match('^([/]+)(.*)$')
+    path_body = path_body or ""
+    if (path_head:len() ~= 1 and path_head:len() ~= 3) then
+        require("netman.utils").notify.error("Error parsing path: Unable to parse path from uri: " .. details.base_uri .. '. Path should begin with either / (Relative) or /// (Absolute) but path begins with ' .. path_head)
+        return nil
+    end
+    if path_head:len() == 1 then
+        details.path = "$HOME/" .. path_body
+    else
+        details.path = "/" .. path_body
+    end
+    if details.path:sub(-1) == '/' then
+        details.file_type = require("netman.options").api.ATTRIBUTES.DIRECTORY
+        details.return_type = require("netman.options").api.READ_TYPE.EXPLORE
+    else
+        details.file_type = require("netman.options").api.ATTRIBUTES.FILE
+        details.return_type = require("netman.options").api.READ_TYPE.FILE
+        details.unique_name = require("netman.utils").string_generator(11)
+        details.local_file  = local_files .. details.unique_name
+    end
+    local parent = ''
+    local previous_parent = ''
+    local cur_path = ''
+    for i=1, #details.path do
+        local char = details.path:sub(i,i)
+        cur_path = cur_path .. char
+        if char == '/' then
+            previous_parent = parent
+            parent = parent .. cur_path
+            cur_path = ''
+        end
+    end
+    if cur_path == '' then parent = previous_parent end
+    details.parent = parent
+    require("netman.utils").log.debug("Parsed URI Down To ", {uri_details=details})
+end
+-- rest of file
+```
+
+Lets try reading in a uri within docker!
+```
+:edit docker://somecontainer/some/file/
+```
+
+The above will print out a the following useful log
+```
+[2022-05-01 08:55:46] [SID: xontjzbluswajbx] [Level: DEBUG]  -- ...er-provider-netman/lua/docker-provider-netman/docker.lua:133    "Parsed URI Down To "   {
+  uri_details = {
+    base_uri = "docker://somecontainer/some/file/",
+    container = "somecontainer",
+    parent = "$HOME/some/",
+    path = "$HOME/some/file/",
+    protocol = "docker",
+    return_type = "EXPLORE",
+    type = "DIRECTORY"
+  }
+}
+```
+
+This is fantastic as it shows that our `URI` parsing worked, however it may also look like straight up black magic so lets break down what is happening before we move forward
+
+###### Understanding URI Parsing
+To begin, it is advised that you familiarize yourself with [`lua's string library`](https://www.lua.org/pil/20.html), in particular the [`pattern processing section`](https://www.lua.org/pil/20.1.html).
+Once you have become a `pattern processing god`, lets move into how to pull apart the `URI` as we did above and explain what each section is doing.
+
+**Note: This section will _not_ explain how globs work, please review the above links before diving into this**
+
+As we do _not_ have a regex library in lua (and globbing _should_ be faster than `vim` regex), we are going to do a `find-and-replace` form of string parsing. To do this, we want to consume the input string from left to right and replace what we use with a blank 0 length char (`''`).
+First lets start with getting the protocol!
+```lua
+    local details = {
+        base_uri     = uri
+        ,command     = nil
+        ,protocol    = nil
+        ,container   = nil
+        ,path        = nil
+        ,file_type   = nil
+        ,return_type = nil
+        ,parent      = nil
+        ,local_file  = nil
+    }
+    details.protocol = uri:match('^(.*)://')
+    uri = uri:gsub('^(.*)://', '')
+```
+Notice that we initially store the `URI` as the `base_uri` variable in our `details` table? You can of course name this variable whatever you want, but as we are going to be modifying the `URI` below, it makes sense to cache the original for later viewing/use. Next we pattern match our protocol out of the `uri` string and we store it in the `details` table. Finally, we replace the matched `protocol` with an empty char (`''`).
+We will following this `find-and-replace` pattern throughout the entire URI. Lets move onto getting the container name
+```lua
+    details.container = uri:match("^([%a%c%d%s%-_%.]*)") or ''
+    uri = uri:gsub("^([%a%c%d%s%-_%.]*)", '')
+```
+Notice that again we are consuming everyhing from the beginning of the line up through some defined end? This is because we replaced the `protocol` (the previous beginning of the line) with `''`, which allows us to continue picking off the front of the string.
+Finally, lets get the path
+```lua
+    local path_head, path_body = uri:match('^([/]+)(.*)$')
+```
+We refrain from putting the full path into the `details` table as we have for the other components as we have a bit of post processing to do on the string first. Below we are going to do a handful of things, each will be broken out and explained in chunks.
+```lua
+    path_body = path_body or ""
+    if (path_head:len() ~= 1 and path_head:len() ~= 3) then
+        require("netman.utils").notify.error("Error parsing path: Unable to parse path from uri: " .. details.base_uri .. '. Path should begin with either / (Relative) or /// (Absolute) but path begins with ' .. path_head)
+        return nil
+    end
+    if path_head:len() == 1 then
+        details.path = "$HOME/" .. path_body
+    else
+        details.path = "/" .. path_body
+    end
+```
+1) We are setting a default value for `path_body` if it wasn't found in the above string parsing
+2) We are validating that the `path_head` matches our desired `/` or `///` path lead, as called out in our protocol spec.
+3) If `path_head` is `/`, we are making it `$HOME/` instead, to allow for relative pathing
+
+```lua
+    if details.path:sub(-1) == '/' then
+        details.file_type = require("netman.options").api.ATTRIBUTES.DIRECTORY
+        details.return_type = require("netman.options").api.READ_TYPE.EXPLORE
+    else
+        details.file_type = require("netman.options").api.ATTRIBUTES.FILE
+        details.return_type = require("netman.options").api.READ_TYPE.FILE
+        details.unique_name = require("netman.utils").string_generator(11)
+        details.local_file  = require("netman.utils").files_dir .. details.unique_name
+    end
+```
+If the end of the `path` object is `/`, we are assuming that the path is a `DIRECTORY` and set its `type` accordingly. This will be important for [`exploring directories`]() later.
+If the end of the `path` is _not_ `/`, we assume that the path is a `FILE` and set its `type` accordingly. Additionally in our case (as the `docker` provider), we are generating a `unique` name for the local file we are going to pull down later. We then set the absolute path for the `local_file` we will be creating later. This will be useful when we pull the file down from `docker`.
+
+The last chunk of the above logic
+```lua
+    local parent = '' -- The cache parent string we are going to use
+    local previous_parent = '' -- The previous parent string. Used when changing the parent
+    local cur_path = '' -- The current point in our path traversal
+    for i=1, #details.path do -- Iterate through each character in our path
+        local char = details.path:sub(i,i) -- Get the single character at index `i`
+        cur_path = cur_path .. char -- Build the current path
+        if char == '/' then -- If the path ends in a `/`, update the previous parent 
+                            -- to be whatever the current parent is, update the 
+                            -- current parent is, append the `cur_path` string
+                            -- to the parent and reset the `cur_path`
+            previous_parent = parent
+            parent = parent .. cur_path
+            cur_path = ''
+        end
+    end
+    if cur_path == '' then parent = previous_parent end 
+    -- If the `cur_path` is `''`, then the `cur_path` ended in `/`. Put `parent` back
+    -- to the `previous_parent` to ensure we get the _actual_ parent
+    details.parent = parent
+```
+This might be a bit hard to read so instead of explaining it, I have instead commented each line.
+
+From here, we end up with the below table
+```lua
+uri_details = {
+    base_uri = "docker://somecontainer/some/file/",
+    container = "somecontainer",
+    parent = "$HOME/some/",
+    path = "$HOME/some/file/",
+    protocol = "docker",
+    return_type = "EXPLORE",
+    type = "DIRECTORY"
+}
+```
+which is exactly what we want! Lets clean up the above code to be more managable
+```lua
+-- docker.lua
+local log = require("netman.utils").log
+local notify = require("netman.utils").notify
+local shell = require("netman.utils").run_shell_command
+local command_flags = require("netman.options").utils.command
+local api_flags = require("netman.options").api
+local string_generator = require("netman.utils").generate_string
+local local_files = require("netman.utils").files_dir
+
+local invalid_permission_glob = '^Got permission denied while trying to connect to the Docker daemon socket at'
+
+local container_pattern     = "^([%a%c%d%s%-_%.]*)"
+local path_pattern          = '^([/]+)(.*)$'
+local protocol_pattern      = '^(.*)://'
+-- rest of file
+
+--- _parse_uri will take a string uri and return an object containing details about
+--- the uri provided.
+--- @param uri string
+---     A string representation of the uri needing parsed
+--- @return table
+---     This will either be an empty table (in the event of an error) or a table containing the following keys
+---        base_uri
+---        ,command
+---        ,protocol
+---        ,container
+---        ,path
+---        ,file_type       ,return_type
+---        ,parent
+local _parse_uri = function(uri)
+    local details = {
+        base_uri     = uri
+        ,command     = nil
+        ,protocol    = nil
+        ,container   = nil
+        ,path        = nil
+        ,file_type   = nil
+        ,return_type = nil
+        ,parent      = nil
+        ,local_file  = nil
+    }
+    details.protocol = uri:match(protocol_pattern)
+    uri = uri:gsub(protocol_pattern, '')
+    details.container = uri:match(container_pattern) or ''
+    uri = uri:gsub(container_pattern, '')
+    local path_head, path_body = uri:match(path_pattern)
+    path_body = path_body or ""
+    if (path_head:len() ~= 1 and path_head:len() ~= 3) then
+        notify.error("Error parsing path: Unable to parse path from uri: " .. details.base_uri .. '. Path should begin with either / (Relative) or /// (Absolute) but path begins with ' .. path_head)
+        return {}
+    end
+    if path_head:len() == 1 then
+        details.path = "$HOME/" .. path_body
+    else
+        details.path = "/" .. path_body
+    end
+    if details.path:sub(-1) == '/' then
+        details.file_type = api_flags.ATTRIBUTES.DIRECTORY
+        details.return_type = api_flags.READ_TYPE.EXPLORE
+    else
+        details.file_type = api_flags.ATTRIBUTES.FILE
+        details.return_type = api_flags.READ_TYPE.FILE
+        details.unique_name = string_generator(11)
+        details.local_file  = local_files .. details.unique_name
+    end
+    local parent = ''
+    local previous_parent = ''
+    local cur_path = ''
+    for i=1, #details.path do
+        local char = details.path:sub(i,i)
+        cur_path = cur_path .. char
+        if char == '/' then
+            previous_parent = parent
+            parent = parent .. cur_path
+            cur_path = ''
+        end
+    end
+    if cur_path == '' then parent = previous_parent end
+    details.parent = parent
+    return details
+end
+
+function M:read(uri, cache)
+    cache = _parse_uri(uri)
+    if cache.protocol ~= M.protocol_patterns[1] then
+        log.warn("Invalid URI: " .. tostring(uri) .. " provided!")
+        return nil
+    end
+end
+-- rest of file
+```
+
+This is a great start! We can now create a cache object from the provided `uri` which we can utilize to view details about our `uri` object and the details it points to! Next, lets look at how we would handle reading a file.
+
+##### Docker Read Implementation
+After we have [parsed our uri](#parsing-uri), we are ready to begin working through how we can read files from `docker`. To do this, we are going to look for the following things
+1) Is the container running?
+2) Is `find` installed on the container?
+3) Is `rm` installed on the container?
+
+As `vim` provides a method of getting user input, we are also going to provide a mechanic for starting the `container` should the user request that (so `1a)`). Lets start with `1a`.
+
+```lua
+-- docker.lua
+-- rest of file
+local _docker_status = {
+    ERROR = "ERROR",
+    RUNNING = "RUNNING",
+    NOT_RUNNING = "NOT_RUNNING"
+}
+local _is_container_running = function(container)
+    local command = 'docker container ls --filter "name=' .. tostring(container) .. '"'
+    -- Creating command to check if the container is running
+    local command_options = {}
+    command_options[command_flags.IGNORE_WHITESPACE_OUTPUT_LINES] = true
+    command_options[command_flags.IGNORE_WHITESPACE_ERROR_LINES] = true
+    command_options[command_flags.STDERR_JOIN] = ''
+    -- Options to make our output easier to read
+
+    log.info("Running container life check command: " .. command)
+    local command_output = shell(command, command_options)
+    local stderr, stdout = command_output.stderr, command_output.stdout
+    if stderr ~= '' then
+        log.warn("Received error while checking container status: " .. stderr)
+        return _docker_status.ERROR
+    end
+    if stdout[2] == nil then
+        log.info("Container " .. container .. " appears to not be running")
+        -- Docker container ls (or docker container ps) will always include a header line that looks like
+        -- CONTAINER ID   IMAGE               COMMAND                  CREATED       STATUS      PORTS     NAMES
+        -- This line is useless to us here, so we ignore the first line of output in stdout. 
+        return _docker_status.NOT_RUNNING
+    end
+    return _docker_status.RUNNING
+end
+
+function M:read(uri, cache)
+    cache = _parse_uri(uri)
+    if cache.protocol ~= M.protocol_patterns[1] then
+        log.warn("Invalid URI: " .. uri .. " provided!")
+        return nil
+    end
+    local container_status = _is_container_running(cache.container)
+end
+```
+
+Here we are returning a table entry (consider this an `enum`) that will indicate 1 of 3 states the container could be in. We should handle each state on its own, starting with an error state
+```lua
+function M:read(uri, cache)
+--- rest of function
+    local container_status = _is_container_running(cache.container)
+    if container_status == _docker_status.ERROR then
+        notify.error("Unable to find container! Check logs (:Nmlogs) for more details")
+        return nil
+    end
+end
+```
+Now that we have handled if the client machine threw an error, lets handle if the container _isn't_ running
+**NOTE: From this point, we will be using the simple [hello world](https://hub.docker.com/_/hello-world/) container from docker for testing**
+```lua
+local _start_container = function(container)
+
+end
+
+function M:read(uri, cache)
+--- rest of function
+    if container_status == _docker_status.NOT_RUNNING then
+        log.debug("Getting input from user!")
+        vim.ui.input({
+            prompt = 'Container ' .. tostring(cache.container) .. ' is not running, would you like to start it? [y/N] ',
+            default = 'N'
+        }
+        , function(input)
+            if input:match('^[yYeEsS]$') then
+                _start_container(cache.container)
+                require("netman"):read(uri)
+            elseif input:match('^[nNoO]$') then
+                log.info("Not starting container " .. tostring(cache.container))
+                return nil
+            else
+                notify.info("Invalid Input. Not starting container!")
+                return nil
+            end
+        end)
+    else
+end
+```
+There isn't a ton to say about what is going on here, we are prompting the user for input on _if_ we should start the not running container and handling their response. 
+Lets implement our `_start_container` function next.
+```lua
+-- docker.lua
+-- rest of file
+local _start_container = function(container_name)
+    local command = 'docker run "' .. container_name .. '"'
+
+    local command_options = {}
+    command_options[command_flags.IGNORE_WHITESPACE_OUTPUT_LINES] = true
+    command_options[command_flags.IGNORE_WHITESPACE_ERROR_LINES] = true
+    command_options[command_flags.STDERR_JOIN] = ''
+
+    log.info("Running start container command: " .. command)
+    local command_output = shell(command, command_options)
+    log.debug("Container Start Output " , {output=command_output})
+    local stderr, stdout = command_output.stderr, command_output.stdout
+    if stderr ~= '' then
+        notify.error("Received the following error while trying to start container " .. container_name .. ": " .. stderr)
+        return false
+    end
+    if _is_container_running(container_name) == _docker_status.RUNNING then
+        log.info("Successfully Started Container: " .. container_name)
+        return true
+    end
+    notify.warn("Failed to start container: " .. container_name .. ' for reasons...?')
+    return false
+end
+-- rest of file
+```
+The above follows a very similar pattern to our previous [is container alive](#docker-read-implementation) code we wrote so there isn't a need to rehash this.
+
+Lastly we need to handle the event where the container _is_ running and we can interface with it (arguably the hardest part here).
+Lets first consider if we are dealing with a file or directory? If we have a file, we should do 1 form of logic and if we have a directory we should do another form of logic. Especially as our directory will require us to verfy that the container has
+dependencies available for us!
+
+##### Read File Implementation
+
+Starting with file handling
+```lua
+-- docker.lua
+-- rest of file
+local _read_file = function(container, container_file, local_file)
+    local command = 'docker cp -L ' .. container .. ':/' .. container_file .. ' ' .. local_file
+
+    local command_options = {}
+    command_options[command_flags.IGNORE_WHITESPACE_OUTPUT_LINES] = true
+    command_options[command_flags.IGNORE_WHITESPACE_ERROR_LINES] = true
+    command_options[command_flags.STDERR_JOIN] = ''
+
+    log.info("Running container copy file command: " .. command)
+    local command_output = shell(command, command_options)
+    log.debug("Container Copy Output " , {output=command_output})
+    local stderr, stdout = command_output.stderr, command_output.stdout
+    if stderr ~= '' then
+        notify.error("Received the following error while trying to copy file from container: " .. stderr)
+        return false
+    end
+    return true
+end
+
+function M:read(uri, cache)
+-- rest of function
+   else
+        if cache.file_type == api_flags.ATTRIBUTES.FILE then
+            if _read_file(cache.container, cache.path, cache.local_file) then
+                return {
+                    local_path = cache.local_file
+                    ,origin_path = cache.path
+                }, api_flags.READ_TYPE.FILE
+                -- Return Details laid out in https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache
+            else
+                log.warn("Failed to read remote file " .. cache.path .. '!')
+                notify.info("Failed to access remote file " .. cache.path .. " on container " .. cache.container)
+                return nil
+            end
+        else
+        -- We need to read the directory
+        end
+    end
+end
+-- rest of file
+```
+The big take away from the above code is this
+- We are checking to see if we were able to pull the file down locally (as we are not streaming it across)
+- We are returning useful errors in the event that we were not
+- We are returning the appropriate return information as per the [API documentation](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache)
+
+The rest of the code above follows similar patterns to what we have already seen and wont be further explained
+
+So we have pulled down a file, lets check it and see what Netman does!
+From a shell run the following command to get an [`ubuntu`]() container running and create a dummy file inside the `/tmp/` directory in it.
+```shell
+$ docker run -it ubuntu
+root@4851725741a:/# echo "hello world" > /tmp/testing.txt
+```
+From a second shell, lets find the name of our temporary container
+```shell
+$ docker container ls
+CONTAINER ID   IMAGE     COMMAND   CREATED         STATUS         PORTS     NAMES
+4851725741a1   ubuntu    "bash"    4 minutes ago   Up 4 minutes             youthful_lederberg
+```
+We will want to notate the name `youthful_lederberg` (in this case, docker auto generates names if the name was not provided on start) as that is how we will access this container.
+Lets open up `neovim` and try out our provider!
+```
+:luafile init.lua
+:edit docker://youthful/lederberg///tmp/testing.txt
+```
+
+We will be presented with a buffer containing our `hello world` text, which is fantastic! We just read the contents of a file in a container into Neovim with Netman!
+
+##### Read Directory Implementation
+
+> Reading files into your buffer is great and all but what if you want to explore a directory? Who wants to put the absolute path of a file to edit anyway? Thats alot of work!
+
+You are correct! Lets look at how we would read a directory with [`Netman's Read`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache) spec!
+
+**WARNING: This is going to be a bit of dense code section, there is alot of assumptions that you as the developer _know how to interface with the underlying protocol you are using_. Here, there are alot of assumptions on `find` knowledge as well as `docker knowledge`. These things are _not_ covered here**
+
+Using our above code snippet for the `read` function, lets add another bit of logic to deal with if the `file_type` is `api_flags.ATTRIBUTES.DIRECTORY`
+
+```lua
+-- docker.lua
+-- rest of file
+local _read_directory = function(cache, container, directory)
+-- Process the read of a directory here
+end
+
+function M:read(uri, cache)
+-- rest of function
+   else
+        if cache.file_type == api_flags.ATTRIBUTES.FILE then
+        -- read file section described above
+        else
+            local directory_contents = _read_directory(cache, cache.container, cache.path)
+            if not directory_contents then return nil end
+            return directory_contents, api_flags.READ_TYPE.EXPLORE
+            -- Should return details as laid out in https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache
+        end
+    end
+end
+-- rest of file
+```
+
+This stub code ensures that we will now have the abilty to read both `files` in our docker container as well as `directories` in our container
+
+From here, lets work through how we would implement a relatively simple `read_directory` function.
+
+To read a directory we need the following items (at minimum)
+- Directory Path
+- Directory Contents
+- Directory Contents Type (File (destination) or Directory (link)).
+<!-- Explain Links vs Destination more-->
+
+In our case, we have verified that the contianer we are interfacing with _has_ the required commands for us to introspect it (we will be using `find`), so we need to establish how to gather that information with `find`.  
+**Note: As you work through interfacing with your protocol provider, be sure to take into account how you will handle your dependencies being unavailable!**
+
+Below is the command we are going to use with `find` to gather the contents of a directory. This guide (and thus the below code) is not meant to be a template for how to read directory contents, and thus will not be explained. There are sections of the below code that are specific to how to interface with `Netman` and those will be commented as such to explain what they are doing. Things related to how we navigate throughout a docker container, reading the output of find, etc will be left up to you as the developer to work through.
+```lua
+-- docker.lua
+local log = require("netman.utils").log
+local notify = require("netman.utils").notify
+local shell = require("netman.utils").run_shell_command
+local shell_escape = require("netman.utils").escape_shell_command
+local command_flags = require("netman.options").utils.command
+local metadata_options = require("netman.options").explorer.METADATA
+
+local find_command = [[find -L $PATH$ -nowarn -depth -maxdepth 1 -printf ',{\n,name=%f\n,fullname=%p\n,lastmod_sec=%T@\n,lastmod_ts=%Tc\n,inode=%i\n,type=%Y\n,symlink=%l\n,permissions=%m\n,size=%s\n,owner_user=%u\n,owner_group=%g\n,parent=%h/\n,}\n']]
+
+local find_pattern_globs = {
+    start_end_glob = '^,([{}])%s*'
+    ,INODE = '^,inode=(.*)$'
+    ,PERMISSIONS = '^,permissions=(.*)$'
+    ,USER = '^,owner_user=(.*)$'
+    ,GROUP = '^,owner_group=(.*)$'
+    ,SIZE = '^,size=(.*)$'
+    ,MOD_TIME = '^,lastmod_ts=(.*)$'
+    ,FIELD_TYPE = '^,type=(.*)$'
+    ,NAME = '^,name=(.*)$'
+    ,PARENT = '^,parent=(.*)$'
+    ,fullname = '^,fullname=(.*)$'
+}
+-- rest of file
+local _process_find_results = function(container, results)
+    local parsed_details = {} -- This is what will be (eventually) returned to `Netman`
+    local partial_result = ''
+    local details = {}
+    local raw = ''
+    local dun = false
+    local size = 0
+    local uri = 'docker://' .. container
+    for _, result in ipairs(results) do
+        dun = false
+        if result:match(find_pattern_globs.start_end_glob) then
+            dun = true
+            goto continue
+        end
+        raw = raw .. result
+        if result:sub(1,1) == ',' then
+            partial_result = result
+        else
+            result = partial_result .. result
+            partial_result = ''
+        end
+        for key, glob in pairs(find_pattern_globs) do
+            local match = result:match(glob)
+            if match then
+                details[key] = match
+                break
+            end
+        end
+        ::continue::
+        if dun and details.NAME then
+            -- Here we are looping parsing the compiled output from 
+            -- `find` to pick together the parts of it that we need
+            -- to return to `Netman`.
+            -- **NOTE: Names that are capitlized are pulled
+            -- from Netman.options.explorer.METADATA and 
+            -- must match what is in there in order to be
+            -- passed to the explorer shim!**
+            if details.FIELD_TYPE ~= 'N' then
+                details.raw = raw
+                details.PARENT = uri .. details.PARENT
+                details.URI = uri .. details.fullname
+                if details.FIELD_TYPE == 'd' then
+                    details.FIELD_TYPE = metadata_options.LINK
+                    details.NAME = details.NAME .. '/'
+                    details.URI = details.URI .. '/'
+                    -- Given how we as the provider handle
+                    -- URI parsing, we are adding
+                    -- a `/` to the end of the URI if the 
+                    -- item we are inspecting is a directory.
+                    -- This will ensure that our provider
+                    -- will treat the child URI as a directory and
+                    -- allow for further exploration of this directory
+                else
+                    details.FIELD_TYPE = metadata_options.DESTINATION
+                end
+                table.insert(parsed_details, details)
+                size = size + 1
+            end
+            details = {}
+            dun = false
+            raw = ''
+        end
+    end
+    parsed_details[size].URI = parsed_details[size].PARENT
+    parsed_details[size].NAME = '../'
+    -- We are setting the _parent_ of our directory name (what will be
+    -- displayed by the explorer) to `../` as this is commonly
+    -- what users understand to mean `go up a level`
+    return {remote_files = parsed_details, parent = size}
+    -- As perscribed in https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache this is returning the expected `table` for the explorer
+end
+
+local _read_directory = function(cache, container, directory)
+    directory = shell_escape(directory)
+    local command_output = {}
+    local stderr, stdout = nil, nil
+    local command_options = {}
+    command_options[command_flags.IGNORE_WHITESPACE_OUTPUT_LINES] = true
+    command_options[command_flags.IGNORE_WHITESPACE_ERROR_LINES] = true
+    command_options[command_flags.STDERR_JOIN] = ''
+    if not cache.directory_command then
+        log.debug("Generating Directory Traversal command")
+        local commands = {
+            {
+                command = 'find --version'
+                ,result_handler = {
+                    command = find_command:gsub('%$PATH%$', directory)
+                    ,result_parser = _process_find_results
+                }
+            },
+        }
+        for _, command_info in ipairs(commands) do
+            log.debug("Running check command: " .. command_info.command)
+            command_output = shell(command_info.command, command_options)
+            stderr, stdout = command_output.stderr, command_output.stdout
+            if stdout[2] == nil or stderr:match('command not found$') then
+                log.info("Command: " .. command_info.command .. ' not found in container ' .. container)
+            else
+                cache.directory_command = command_info.result_handler.command
+                cache.directory_parser = command_info.result_handler.result_parser
+                goto continue
+            end
+        end
+        log.warn("Unable to locate valid directory traversal command!")
+        return nil
+    end
+    ::continue::
+    command_output = {}
+    stderr, stdout = nil, nil
+    local command = 'docker exec ' .. container .. ' ' .. cache.directory_command
+    log.debug("Getting directory " .. directory .. ' contents: ' .. command)
+    command_output = shell(command, command_options)
+    stderr, stdout = command_output.stderr, command_output.stdout
+    if stderr and stderr ~= '' and not stderr:match('No such file or directory$') then
+        notify.warn("Error trying to get contents of " .. directory)
+        return nil
+    end
+    local directory_contents = cache.directory_parser(container, stdout)
+    if not directory_contents then
+        log.debug("Directory: " ..directory .. " returned an error of some kind in container " .. container)
+        return nil
+    end
+    return directory_contents
+end
+-- rest of file
+```
+
+As stated earlier, the above codeblock is _mostly_ about how to interface with `find` and `docker`, and isn't going to be explained. There are however a few key points that deserve to be called out in the above section.
+
+1) Be sure to fully review [The API spec on a provider's `read` implementation](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#readuri-cache)
+    - In this it calls out exactly how the data for `read` should be returned for a directory. This is matched in the `_process_find_results` function above where we return a Table with the following 2 key-value pairs
+        - `parent`: This is the Key associated with the `index` in the `details` array that is the parent element
+        - `details`: This is a Table meeting the minimum listed key, value pairs required to be considered a valid `details` table.
+2) Be sure to fully review [The API spec on what is valid for a provider to return in `details`]()
+    - We return a variety of items that are associated with `Metadata` on each item in read. We do also return some things that _aren't_ associated with `Metadata`, and if you check the logs after opening a directory in the container, you will see `Netman` strips those items out. 
+3) **`Netman` will strip _anything_ that is not allowed within the valid [`Metadata`]() for an item! This is to ensure a consistent set of data is always returned across providers. Ensure you adhere to this or you may have unexpected behavior in your displayed return results!**
+4) Netman handles traversal of items in the directory via the explorer shim. That means you do not need to try to handle opening events on items or anything of the sort, just ensure that any items you want to handle via your provider have a properly formatted URI associated with them. Netman will direct any subsequent read commands for items back to the provider associated with the item's URI.
+    - In practice this means that as long as we have each item in our return with a properly formatted `docker://` URI, Netman will ensure that any reads done within the return directory contents will be directed back to our provider to handle. Note: You _can_ mix URIs (meaning you _could_ format a URI to reach out to another provider if you feel that is needed).
+
+Metadata options are detailed more in the [`API Spec`]()
 
 ### How to troubleshoot your shiny new provider
