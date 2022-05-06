@@ -1593,5 +1593,6 @@ A few key points about `delete`
     - This is not necessarily standard and more just helping protect a user from themselves. Accidental deletions calls may happen from time to time and it is worth making the process of deleting a file/directory a bit harder (in this case, requiring confirmation). 
 
 ### How to troubleshoot your shiny new provider
+- Common Troubleshooting Steps will be listed here
 
-#### My write function has a different URI than what is in my cache!
+As you begin working through development of your provider, it is wise to use a [`clean`]() configuration so as to avoid conflicts with other plugins (until you are sure your provider is stable). Additionally, it is wise to commonly refer to `:Nmlogs` as this will provide a quick glance into what Netman is seeing from your provider as well as what it is doing to handle interfacing with your provider.
