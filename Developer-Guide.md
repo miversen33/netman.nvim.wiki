@@ -1335,6 +1335,15 @@ Metadata options are detailed more in the [`API Spec`]()
 
 The last thing we need to do with `read` is save our cache! Right now we are creating a new cache for every read and this is expensive and unnecessary! 
 
+```lua
+-- docker.lua
+-- rest of file
+function M:read(uri, cache)
+    if next(cache) == nil then cache = _parse_uri(uri) end
+    -- rest of function
+-- rest of file
+```
+
 #### Implementing Write
 
 Now that we can open files and directories, we need to support writing back to our container. Lucky for us, the hard part here is done!  
@@ -1346,9 +1355,189 @@ Netman will reach out to our provider's `write` function for both of these event
 ```lua
 -- docker.lua
 -- rest of file
-function M:write(buffer_index, uri, cache)
+local _write_file = function(buffer_index, uri, cache)
 
+end
+
+local _create_directory = function(uri, cache)
+
+end
+
+function M:write(buffer_index, uri, cache)
+    -- It is _not_ safe to assume we already
+    -- have a cache so we should verify the
+    -- cache we were given has contents
+    if next(cache) == nil then cache = _parse_uri(uri) end
+    if cache.protocol ~= M.protocol_patterns[1] then
+        log.warn("Invalid URI: " .. uri .. " provided!")
+        return nil
+    end
+    local container_status = _is_container_running(cache.container)
+    if container_status == _docker_status.ERROR then
+        notify.error("Unable to find container! Check logs (:Nmlogs) for more details")
+        return nil
+    elseif container_status == _docker_status.NOT_RUNNING then
+        log.debug("Getting input from user!")
+        vim.ui.input({
+            prompt = 'Container ' .. tostring(cache.container) .. ' is not running, would you like to start it? [y/N] ',
+            default = 'Y'
+        }
+        , function(input)
+            if input:match('^[yYeEsS]$') then
+                local started_container = _start_container(cache.container)
+                if started_container then require("netman"):read(uri) end
+            elseif input:match('^[nNoO]$') then
+                log.info("Not starting container " .. tostring(cache.container))
+                return nil
+            else
+                notify.info("Invalid Input. Not starting container!")
+                return nil
+            end
+        end)
+    else
+        if cache.type == api_flags.ATTRIBUTES.DIRECTORY then
+            _create_directory(uri, cache)
+        else
+            _write_file(buffer_index, uri, cache)
+        end
+    end
 end
 -- rest of file
 ```
+
+Notice that we stole a bunch of code from our `read` function? Lets break that into its own function and update `read` and `write` use our new `_validate_container` function!
+
+```lua
+-- docker.lua
+-- rest of file
+local _validate_container = function(uri, container)
+    local container_status = _is_container_running(container)
+    if container_status == _docker_status.ERROR then
+        notify.error("Unable to find container! Check logs (:Nmlogs) for more details")
+        return nil
+    elseif container_status == _docker_status.NOT_RUNNING then
+        log.debug("Getting input from user!")
+        vim.ui.input({
+            prompt = 'Container ' .. tostring(container) .. ' is not running, would you like to start it? [y/N] ',
+            default = 'Y'
+        }
+        , function(input)
+            if input:match('^[yYeEsS]$') then
+                local started_container = _start_container(container)
+                if started_container then require("netman"):read(uri) end
+            elseif input:match('^[nNoO]$') then
+                log.info("Not starting container " .. tostring(container))
+                return nil
+            else
+                notify.info("Invalid Input. Not starting container!")
+                return nil
+            end
+        end)
+    end
+    return true
+end
+-- rest of file
+function M:read(uri, cache)
+    if next(cache) == nil then cache = _parse_uri(uri) end
+    if cache.protocol ~= M.protocol_patterns[1] then
+        log.warn("Invalid URI: " .. uri .. " provided!")
+        return nil
+    end
+-- rest of function
+-- rest of file
+function M:write()
+    -- It is _not_ safe to assume we already
+    -- have a cache so we should verify the
+    -- cache we were given has contents
+    if next(cache) == nil then cache = _parse_uri(uri) end
+    if cache.protocol ~= M.protocol_patterns[1] then
+        log.warn("Invalid URI: " .. uri .. " provided!")
+        return nil
+    end
+    if not _validate_container(uri, cache.container) then return nil end
+-- rest of function
+-- rest of file
+```
+Awesome so now that that is done, lets continue with our `write` function!  
+The next step is to write a file out so lets complete the `_write_file` function.
+
+```lua
+-- docker.lua
+-- rest of file
+local _write_file = function(buffer_index, uri, cache)
+    vim.fn.writefile(vim.fn.getbufline(buffer_index, 1, '$'), cache.local_file)
+    -- Get every line from the buffer from the first to the end and write it to the `local_file` 
+    -- saved in our cache
+    local local_file = shell_escape(cache.local_file)
+    local container_file = shell_escape(cache.path)
+    local command = 'docker cp ' .. local_file .. ' ' .. cache.container .. ':/' .. container_file
+    log.debug("Saving buffer " .. buffer_index .. " to uri " .. uri .. " with command: " .. command)
+
+    local command_options = {}
+    command_options[command_flags.IGNORE_WHITESPACE_ERROR_LINES] = true
+    command_options[command_flags.STDERR_JOIN] = ''
+    local command_output = shell(command, command_options)
+    if command_output.stderr ~= '' then
+        log.warn("Received Error: " .. command_output.stderr)
+        return false
+    end
+    return true
+end
+-- rest of file
+```
+
+Not a whole lot needs to be said about the above. One thing to note is that `Netman` does not provide the provider with the contents of the buffer. This is a purposeful decision as `Netman` should not make choices on how a provider gets whatever it is writing out to the protocol provider
+
+Lets get `_create_directory` done next!
+```lua
+-- docker.lua
+-- rest of file
+local _create_directory = function(container, directory)
+    local escaped_directory = shell_escape(directory)
+    local command = 'docker exec ' .. container .. ' mkdir -p ' .. escaped_directory
+
+    log.debug("Creating directory " .. directory .. ' in container ' .. container .. ' with command: ' .. command)
+    local command_options = {}
+    command_options[command_flags.IGNORE_WHITESPACE_ERROR_LINES] = true
+    command_options[command_flags.STDERR_JOIN] = ''
+    local command_output = shell(command, command_options)
+    if command_output.stderr ~= '' then
+        log.warn("Received Error: " .. command_output.stderr)
+        return false
+    end
+    return true
+end
+-- rest of file
+```
+As with above, there isn't much to talk about here so lets get both of these plugged into `write`.
+```lua
+-- docker.lua
+-- rest of file
+function M:write(buffer_index, uri, cache)
+    -- It is _not_ safe to assume we already
+    -- have a cache, additionally its possible
+    -- that the uri provided doesn't match the
+    -- cache uri so we should verify the cache
+    -- we were given has contents
+    if next(cache) == nil or cache.base_uri ~= uri then cache = _parse_uri(uri) end
+    if cache.protocol ~= M.protocol_patterns[1] then
+        log.warn("Invalid URI: " .. uri .. " provided!")
+        return nil
+    end
+    if not _validate_container(uri, cache.container) then return nil end
+    local success = false
+    if cache.file_type == api_flags.ATTRIBUTES.DIRECTORY then
+        success = _create_directory(cache.container, cache.path)
+    else
+        success = _write_file(buffer_index, uri, cache)
+    end
+    if not success then
+        notify.error("Unable to write " .. uri .. "! See logs (:Nmlogs) for more details!")
+    end
+end
+-- rest of file
+```
+It is worth noting that we are informing the user in the event of a failed write.  
+Its also valuable to consider, the [`API Documentation`](https://github.com/miversen33/netman.nvim/wiki/API-Documentation#writebuffer_index-uri-cache) calls out that `write` should be able to perform asynchronously.
+
 ### How to troubleshoot your shiny new provider
