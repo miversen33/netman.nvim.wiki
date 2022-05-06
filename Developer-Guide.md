@@ -1405,7 +1405,7 @@ end
 -- rest of file
 ```
 
-Notice that we stole a bunch of code from our `read` function? Lets break that into its own function and update `read` and `write` use our new `_validate_container` function!
+Notice that we stole a bunch of code from our `read` function? Lets break that into its own function and update `read` and `write` to use our new `_validate_container` function!
 
 ```lua
 -- docker.lua
@@ -1445,11 +1445,13 @@ function M:read(uri, cache)
     end
 -- rest of function
 -- rest of file
-function M:write()
+function M:write(buffer_index, uri, cache)
     -- It is _not_ safe to assume we already
-    -- have a cache so we should verify the
-    -- cache we were given has contents
-    if next(cache) == nil then cache = _parse_uri(uri) end
+    -- have a cache, additionally its possible
+    -- that the uri provided doesn't match the
+    -- cache uri so we should verify the cache
+    -- we were given has contents
+    if next(cache) == nil or cache.base_uri ~= uri then cache = _parse_uri(uri) end
     if cache.protocol ~= M.protocol_patterns[1] then
         log.warn("Invalid URI: " .. uri .. " provided!")
         return nil
